@@ -151,12 +151,15 @@ class zwave_tx_queue
         sl_status_t pop(const zwave_tx_session_id_t session_id);
 
         /**
-         * @brief gets the element which has the highest priority
+         * @brief Gets a copy of the element which has the highest priority.
          *
-         * @returns pointer to the first element
-         * - nullptr if the queue is empty
+         * @param element Variable where to copy the data from the first element.
+         *
+         * @returns
+         *  SL_STATUS_OK if the first element was copied
+         *  SL_STATUS_NOT_FOUND if the queue is empty.
          */
-        zwave_tx_queue_element_t *first_in_queue();
+        sl_status_t first_in_queue(zwave_tx_queue_element_t *element) const;
 
         /**
          * @brief clears the tx queue

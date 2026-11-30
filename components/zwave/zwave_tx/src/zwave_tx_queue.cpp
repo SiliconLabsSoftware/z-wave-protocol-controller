@@ -122,10 +122,14 @@ sl_status_t zwave_tx_queue::pop(const zwave_tx_session_id_t session_id)
     return SL_STATUS_NOT_FOUND;
 }
 
-zwave_tx_queue_element_t *zwave_tx_queue::first_in_queue()
+sl_status_t zwave_tx_queue::first_in_queue(zwave_tx_queue_element_t *element) const
 {
     std::lock_guard<std::recursive_mutex> lock(queue_mutex_);
-    return queue.begin();
+    if (queue.empty()) {
+        return SL_STATUS_NOT_FOUND;
+    }
+    *element = *queue.begin();
+    return SL_STATUS_OK;
 }
 
 void zwave_tx_queue::clear()
