@@ -166,5 +166,108 @@ class GateTests(unittest.TestCase):
         self.assertIn("100.0% (10/10)", output)
 
 
+class OverallSummaryTests(unittest.TestCase):
+    def test_sums_gated_and_blacklisted_components(self):
+        totals = {
+            "components/gated_a": (90, 100, 18, 20),
+            "components/gated_b": (45, 50, 9, 10),
+            "components/bl_one": (10, 200, 2, 50),
+        }
+        blacklist = ["components/bl_one"]
+        result = gate.overall_summary(totals, blacklist)
+        self.assertEqual(result["gated"]["lines_covered"], 135)
+        self.assertEqual(result["gated"]["lines_total"], 150)
+        self.assertEqual(result["gated"]["branches_covered"], 27)
+        self.assertEqual(result["gated"]["branches_total"], 30)
+        self.assertEqual(result["gated"]["component_count"], 2)
+        self.assertEqual(result["blacklisted"]["lines_covered"], 10)
+        self.assertEqual(result["blacklisted"]["lines_total"], 200)
+        self.assertEqual(result["blacklisted"]["component_count"], 1)
+        self.assertEqual(result["overall"]["lines_covered"], 145)
+        self.assertEqual(result["overall"]["lines_total"], 350)
+        self.assertEqual(result["overall"]["branches_covered"], 29)
+        self.assertEqual(result["overall"]["branches_total"], 80)
+        self.assertEqual(result["overall"]["component_count"], 3)
+
+    def test_empty_totals_returns_zero_counts_with_full_percent(self):
+        result = gate.overall_summary({}, [])
+        for key in ("overall", "gated", "blacklisted"):
+            self.assertEqual(result[key]["lines_covered"], 0)
+            self.assertEqual(result[key]["lines_total"], 0)
+            self.assertEqual(result[key]["line_percent"], 100.0)
+            self.assertEqual(result[key]["component_count"], 0)
+
+    def test_blacklisted_breakdown_excludes_gated(self):
+        totals = {
+            "components/a": (50, 100, 10, 20),
+            "components/b": (30, 100, 5, 20),
+        }
+        result = gate.overall_summary(totals, ["components/b"])
+        self.assertEqual(result["gated"]["lines_covered"], 50)
+        self.assertEqual(result["blacklisted"]["lines_covered"], 30)
+
+    def test_overall_table_renders_all_rows(self):
+        summary = gate.overall_summary(
+            {"components/x": (80, 100, 16, 20), "components/y": (5, 100, 1, 20)},
+            ["components/y"],
+        )
+        table = gate.overall_table(summary)
+        self.assertIn("**All components**", table)
+        self.assertIn("Gated (1 components)", table)
+        self.assertIn("Blacklisted (1 components)", table)
+        self.assertIn("85/200", table)
+
+    def test_summary_json_round_trips(self):
+        totals = {"components/a": (95, 100, 19, 20)}
+        summary = gate.overall_summary(totals, [])
+        with TemporaryDirectory() as d:
+            gate.write_summary_json(summary, Path(d))
+            loaded = json.loads((Path(d) / "summary.json").read_text())
+        self.assertEqual(loaded["overall"]["lines_covered"], 95)
+        self.assertEqual(loaded["gated"]["line_percent"], 95.0)
+
+    def test_main_writes_summary_json(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            component = root / "components/example"
+            (component / "test").mkdir(parents=True)
+            (component / "CMakeLists.txt").touch()
+            (root / "blacklist.yaml").write_text("blacklist: []\n")
+            (root / "thresholds.yaml").write_text("min_line_percent: 90\nmin_branch_percent: 90\n")
+            (root / "build/coverage").mkdir(parents=True)
+            (root / "build/coverage/coverage.json").write_text(json.dumps(llvm_report([covered_file()])))
+            args = argparse.Namespace(build_dir=Path("build"), blacklist=Path("blacklist.yaml"), thresholds=Path("thresholds.yaml"), skip_report=True)
+            output = StringIO()
+            with patch.dict(gate.os.environ, {"GITHUB_STEP_SUMMARY": ""}), patch.object(
+                gate, "REPO_ROOT", root
+            ), patch.object(gate, "parse_args", return_value=args), redirect_stdout(output), redirect_stderr(output):
+                gate.main()
+            summary_json = root / "build/coverage/summary.json"
+            self.assertTrue(summary_json.is_file())
+            loaded = json.loads(summary_json.read_text())
+            self.assertIn("overall", loaded)
+            self.assertIn("gated", loaded)
+            self.assertIn("blacklisted", loaded)
+            self.assertEqual(loaded["overall"]["lines_covered"], 10)
+
+    def test_main_prints_overall_table(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            component = root / "components/example"
+            (component / "test").mkdir(parents=True)
+            (component / "CMakeLists.txt").touch()
+            (root / "blacklist.yaml").write_text("blacklist: []\n")
+            (root / "thresholds.yaml").write_text("min_line_percent: 90\nmin_branch_percent: 90\n")
+            (root / "build/coverage").mkdir(parents=True)
+            (root / "build/coverage/coverage.json").write_text(json.dumps(llvm_report([covered_file()])))
+            args = argparse.Namespace(build_dir=Path("build"), blacklist=Path("blacklist.yaml"), thresholds=Path("thresholds.yaml"), skip_report=True)
+            output = StringIO()
+            with patch.dict(gate.os.environ, {"GITHUB_STEP_SUMMARY": ""}), patch.object(
+                gate, "REPO_ROOT", root
+            ), patch.object(gate, "parse_args", return_value=args), redirect_stdout(output), redirect_stderr(output):
+                gate.main()
+            self.assertIn("**All components**", output.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
