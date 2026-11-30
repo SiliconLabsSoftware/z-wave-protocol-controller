@@ -259,23 +259,17 @@ class zwave_tx_queue
         uint8_t get_number_of_responses(const zwave_tx_session_id_t session_id);
 
         /**
-         * @brief Returns a pointer to the payload of a frame in the Tx Queue.
+         * @brief Gets a copy of the payload of a frame in the Tx Queue.
          *
-         * @param session_id   Used to identify the queue entry for which the
-         *                     the frame data poiner must be returned.
+         * @param session_id   Used to identify the queue entry to copy the payload from.
+         * @param frame        Buffer of at least ZWAVE_MAX_FRAME_SIZE bytes where to copy the payload.
+         * @param frame_length Variable where to copy the payload length.
          *
-         * @returns NULL if the session id is not found, a pointer otherwise.
+         * @returns
+         *  SL_STATUS_OK if the element was found and its payload was copied
+         *  SL_STATUS_NOT_FOUND if the element identified by session_id does not exist in the queue.
          */
-        const uint8_t *get_frame(const zwave_tx_session_id_t session_id);
-
-        /**
-         * @brief Returns the length of a frame in the Z-Wave Tx Queue.
-         * @param  session_id Used to identify the queue entry for which the
-         *                    the frame length poiner must be returned.
-         *
-         * @returns 0 if the session ID is not found, the length of the frame in bytes.
-         */
-        uint16_t get_frame_length(const zwave_tx_session_id_t session_id);
+        sl_status_t get_frame(const zwave_tx_session_id_t session_id, uint8_t *frame, uint16_t *frame_length) const;
 
         /**
          * @brief Records a timestamp of the current time for the transmission of an element

@@ -252,24 +252,16 @@ uint8_t zwave_tx_queue::get_number_of_responses(const zwave_tx_session_id_t sess
     return total_number_of_responses;
 }
 
-const uint8_t *zwave_tx_queue::get_frame(const zwave_tx_session_id_t session_id)
+sl_status_t zwave_tx_queue::get_frame(const zwave_tx_session_id_t session_id, uint8_t *frame, uint16_t *frame_length) const
 {
     std::lock_guard<std::recursive_mutex> lock(queue_mutex_);
-    if (auto *it = find(session_id); it != queue.end()) {
-        return it->data;
+    if (const auto *it = find(session_id); it != queue.end()) {
+        memcpy(frame, it->data, it->data_length);
+        *frame_length = it->data_length;
+        return SL_STATUS_OK;
     }
 
-    return nullptr;
-}
-
-uint16_t zwave_tx_queue::get_frame_length(const zwave_tx_session_id_t session_id)
-{
-    std::lock_guard<std::recursive_mutex> lock(queue_mutex_);
-    if (auto *it = find(session_id); it != queue.end()) {
-        return it->data_length;
-    }
-
-    return 0;
+    return SL_STATUS_NOT_FOUND;
 }
 
 sl_status_t zwave_tx_queue::set_transmission_timestamp(const zwave_tx_session_id_t session_id)

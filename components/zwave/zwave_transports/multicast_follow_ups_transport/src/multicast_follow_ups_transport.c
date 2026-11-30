@@ -143,7 +143,12 @@ void on_multicast_message_send_complete(uint8_t status, const zwapi_tx_report_t 
         info.remote.node_id           = n;
         state.last_singlecast_node_id = n + 1;
 
-        sl_status_t send_status = zwave_tx_send_data(&info, zwave_tx_get_frame_length(state.parent_session_id), zwave_tx_get_frame(state.parent_session_id), &options, &on_multicast_message_send_complete, NULL, NULL);
+        uint8_t frame[ZWAVE_MAX_FRAME_SIZE] = {};
+        uint16_t frame_length               = 0;
+        sl_status_t send_status             = zwave_tx_get_frame(state.parent_session_id, frame, &frame_length);
+        if (send_status == SL_STATUS_OK) {
+            send_status = zwave_tx_send_data(&info, frame_length, frame, &options, &on_multicast_message_send_complete, NULL, NULL);
+        }
 
         if (send_status != SL_STATUS_OK) {
             sl_log_debug(LOG_TAG,
