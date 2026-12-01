@@ -255,6 +255,66 @@ def percent(covered: int, total: int) -> float:
     return 100.0 * covered / total
 
 
+def overall_summary(
+    totals: dict[str, tuple[int, int, int, int]],
+    blacklist: list[str],
+) -> dict:
+    """Aggregate coverage across all components, split by gated vs blacklisted."""
+    buckets: dict[str, list[int]] = {"gated": [0, 0, 0, 0], "blacklisted": [0, 0, 0, 0]}
+    gated_count = blacklisted_count = 0
+    bl_set = set(blacklist)
+    for prefix, (lc, lt, bc, bt) in totals.items():
+        if prefix in bl_set:
+            bucket = "blacklisted"
+            blacklisted_count += 1
+        else:
+            bucket = "gated"
+            gated_count += 1
+        buckets[bucket][0] += lc
+        buckets[bucket][1] += lt
+        buckets[bucket][2] += bc
+        buckets[bucket][3] += bt
+
+    def _make(vals: list[int], count: int) -> dict:
+        return {
+            "component_count": count,
+            "lines_covered": vals[0],
+            "lines_total": vals[1],
+            "line_percent": round(percent(vals[0], vals[1]), 1),
+            "branches_covered": vals[2],
+            "branches_total": vals[3],
+            "branch_percent": round(percent(vals[2], vals[3]), 1),
+        }
+
+    gated = _make(buckets["gated"], gated_count)
+    blacklisted = _make(buckets["blacklisted"], blacklisted_count)
+    overall_vals = [g + b for g, b in zip(buckets["gated"], buckets["blacklisted"])]
+    overall = _make(overall_vals, gated_count + blacklisted_count)
+    return {"overall": overall, "gated": gated, "blacklisted": blacklisted}
+
+
+def _fmt_pct(vals: dict) -> tuple[str, str]:
+    line = f"{vals['line_percent']:.1f}% ({vals['lines_covered']}/{vals['lines_total']})"
+    branch = f"{vals['branch_percent']:.1f}% ({vals['branches_covered']}/{vals['branches_total']})"
+    return line, branch
+
+
+def overall_table(summary: dict) -> str:
+    o_line, o_branch = _fmt_pct(summary["overall"])
+    g = summary["gated"]
+    g_line, g_branch = _fmt_pct(g)
+    b = summary["blacklisted"]
+    b_line, b_branch = _fmt_pct(b)
+    rows = [
+        "| Metric | Line coverage | Branch coverage |",
+        "|---|---:|---:|",
+        f"| **All components** | **{o_line}** | **{o_branch}** |",
+        f"| Gated ({g['component_count']} components) | {g_line} | {g_branch} |",
+        f"| Blacklisted ({b['component_count']} components) | {b_line} | {b_branch} |",
+    ]
+    return "\n".join(rows) + "\n"
+
+
 def coverage_table(
     prefixes: list[str],
     totals: dict[str, tuple[int, int, int, int]],
@@ -279,13 +339,21 @@ def coverage_table(
     return "\n".join(rows) + "\n"
 
 
-def report_table(table: str) -> None:
-    print(table, end="")
+def write_summary_json(summary: dict, coverage_dir: Path) -> None:
+    path = coverage_dir / "summary.json"
+    path.write_text(json.dumps(summary, indent=2) + "\n")
+
+
+def report_tables(overall: str, component: str) -> None:
+    print(overall, end="")
+    print(component, end="")
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as summary:
-            summary.write("## Component line and branch coverage\n\n")
-            summary.write(table)
+            summary.write("## Overall component unit test coverage\n\n")
+            summary.write(overall)
+            summary.write("\n## Component line and branch coverage\n\n")
+            summary.write(component)
 
 
 def main() -> int:
@@ -308,7 +376,12 @@ def main() -> int:
         json_path = run_llvm_coverage(build_dir, coverage_dir)
 
     totals, unmatched = aggregate(json_path, prefixes)
-    report_table(coverage_table(prefixes, totals, blacklist, min_line, min_branch))
+    summary = overall_summary(totals, blacklist)
+    write_summary_json(summary, coverage_dir)
+    report_tables(
+        overall_table(summary),
+        coverage_table(prefixes, totals, blacklist, min_line, min_branch),
+    )
 
     failures: list[str] = []
     for prefix in sorted(set(prefixes) | set(totals)):
