@@ -17,6 +17,7 @@
 #include "zwave_rx_internals.h"
 #include "zpc_config.h"
 #include "zwave_rf_region_config.h"
+#include "zwave_lr_channel_config.h"
 #include "sl_status.h"
 #include "log.h"
 #include <thread>
@@ -80,7 +81,13 @@ namespace zwave_component
                 sl_log_error(LOG_TAG, "Invalid zpc.rf_region '%s'", zpc_get_config()->zwave_rf_region);
                 return SL_STATUS_FAIL;
             }
-            rx_init_status = zwave_rx_init(&connection_params, &zpc_connection_fd, zpc_get_config()->zwave_normal_tx_power_dbm, zpc_get_config()->zwave_measured_0dbm_power, zpc_get_config()->zwave_max_lr_tx_power_dbm, static_cast<zwave_controller_region_t>(rf_region));
+            zwave_lr_channel_t lr_channel = ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED;
+            // Validated in zpc_config_fixt_setup; an empty value leaves the module unchanged.
+            if (zpc_get_config()->zwave_lr_channel[0] != '\0' && zwave_lr_channel_config_from_string(zpc_get_config()->zwave_lr_channel, &lr_channel) != SL_STATUS_OK) {
+                sl_log_error(LOG_TAG, "Invalid zpc.lr_channel '%s'", zpc_get_config()->zwave_lr_channel);
+                return SL_STATUS_FAIL;
+            }
+            rx_init_status = zwave_rx_init(&connection_params, &zpc_connection_fd, zpc_get_config()->zwave_normal_tx_power_dbm, zpc_get_config()->zwave_measured_0dbm_power, zpc_get_config()->zwave_max_lr_tx_power_dbm, static_cast<zwave_controller_region_t>(rf_region), lr_channel);
         }
 
         if (SL_STATUS_OK != rx_init_status) {

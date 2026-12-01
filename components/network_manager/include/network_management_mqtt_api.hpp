@@ -34,6 +34,7 @@ namespace zwave_command_class
      * - Node List
      * - Node Properties
      * - Node Interview
+     * - Z-Wave Long Range channel Set/Get
      *
      * Also listens to component_connector events for node added/deleted
      * and publishes MQTT reports.
@@ -85,6 +86,10 @@ namespace zwave_command_class
             inline static std::string MQTT_API_NETWORK_NLS_ENABLE_REPORT_TOPIC         = MQTT_API_NETWORK_NLS_ENABLE_TOPIC + "/Report";
             inline static std::string MQTT_API_NETWORK_NLS_STATE_TOPIC                 = "Network/NLS/State";
             inline static std::string MQTT_API_NETWORK_NLS_STATE_REPORT_TOPIC          = MQTT_API_NETWORK_NLS_STATE_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_SET_TOPIC            = "Network/LR/Channel/Set";
+            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_SET_REPORT_TOPIC     = MQTT_API_NETWORK_LR_CHANNEL_SET_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_GET_TOPIC            = "Network/LR/Channel/Get";
+            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_GET_REPORT_TOPIC     = MQTT_API_NETWORK_LR_CHANNEL_GET_TOPIC + "/Report";
             inline static std::string MQTT_API_NETWORK_NODE_REMOVE_FAILED_TOPIC        = "Network/Node/RemoveFailed";
             inline static std::string MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC = MQTT_API_NETWORK_NODE_REMOVE_FAILED_TOPIC + "/Report";
 
@@ -110,6 +115,8 @@ namespace zwave_command_class
             static void on_network_factory_reset(const std::string &topic, const std::string &message);
             static void on_network_nls_enable(const std::string &topic, const std::string &message);
             static void on_network_nls_state(const std::string &topic, const std::string &message);
+            static void on_network_lr_channel_set(const std::string &topic, const std::string &message);
+            static void on_network_lr_channel_get(const std::string &topic, const std::string &message);
     };
 }  // namespace zwave_command_class
 

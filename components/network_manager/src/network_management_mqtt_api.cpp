@@ -38,6 +38,8 @@
 #include <cassert>
 #include "zwave_utils.h"
 #include "zwapi_protocol_controller.h"
+#include "zwapi_protocol_basis.h"
+#include "zwave_lr_channel_config.h"
 #include "utils.hpp"
 #include "network_monitor_attribute_store.hpp"
 #include "network_monitor_network_status.h"
@@ -47,6 +49,11 @@ extern uint8_t node_reported_dsk[16];
 namespace zwave_command_class
 {
     [[maybe_unused]] static constexpr std::string_view LOG_TAG = "network_management_mqtt_api";
+
+    // Reasons of a failed Z-Wave Long Range channel Set/Get Report
+    static constexpr std::string_view LR_CHANNEL_REASON_NOT_SUPPORTED    = "not_supported";
+    static constexpr std::string_view LR_CHANNEL_REASON_INVALID_PAYLOAD  = "invalid_payload";
+    static constexpr std::string_view LR_CHANNEL_REASON_OPERATION_FAILED = "operation_failed";
 
     template<typename T> static nlohmann::json json_optional_value(const std::optional<T> &value)
     {
@@ -117,6 +124,10 @@ namespace zwave_command_class
         subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_NLS_ENABLE_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_network_nls_enable(topic, message); });
 
         subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_NLS_STATE_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_network_nls_state(topic, message); });
+
+        subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_LR_CHANNEL_SET_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_network_lr_channel_set(topic, message); });
+
+        subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_LR_CHANNEL_GET_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_network_lr_channel_get(topic, message); });
 
         subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_NODE_REMOVE_FAILED_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_network_node_remove_failed(topic, message); });
     }
@@ -735,6 +746,63 @@ namespace zwave_command_class
         }
 
         publish_report(MQTT_API_NETWORK_NLS_STATE_REPORT_TOPIC, report.dump(), false);
+    }
+
+    static void lr_channel_report_status(nlohmann::json &report, sl_status_t status)
+    {
+        if (status == SL_STATUS_OK) {
+            report["status"] = MqttApiBase::MQTT_STATUS_SUCCESS;
+            return;
+        }
+        report["status"] = MqttApiBase::MQTT_STATUS_FAIL;
+        report["reason"] = (status == SL_STATUS_NOT_SUPPORTED) ? LR_CHANNEL_REASON_NOT_SUPPORTED : LR_CHANNEL_REASON_OPERATION_FAILED;
+    }
+
+    void NetworkManagementMqttApi::on_network_lr_channel_set(const std::string &topic, const std::string &message)
+    {
+        sl_log_debug(LOG_TAG.data(), "%s: %s %s", __func__, topic.c_str(), message.c_str());
+
+        nlohmann::json report;
+        const nlohmann::json payload = nlohmann::json::parse(message, nullptr, false);
+        zwave_lr_channel_t channel   = ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED;
+        if (!payload.is_object() || !payload.contains("lr_channel") || !payload["lr_channel"].is_string() || zwave_lr_channel_config_from_string(payload["lr_channel"].get<std::string>().c_str(), &channel) != SL_STATUS_OK) {
+            sl_log_error(LOG_TAG.data(), "LR Channel Set: lr_channel must be A, B or auto");
+            report["status"] = "fail";
+            report["reason"] = LR_CHANNEL_REASON_INVALID_PAYLOAD;
+            publish_report(MQTT_API_NETWORK_LR_CHANNEL_SET_REPORT_TOPIC, report.dump(), false);
+            return;
+        }
+
+        report["lr_channel"] = zwave_lr_channel_config_to_string(channel);
+        // The LR channel only applies in a Long Range RF region.
+        sl_status_t status = IS_RF_REGION_LR(zwapi_get_rf_region()) ? zwapi_set_long_range_channel(channel) : SL_STATUS_NOT_SUPPORTED;
+        if (status != SL_STATUS_OK) {
+            sl_log_error(LOG_TAG.data(), "LR Channel Set: failed with status %d", status);
+        }
+        lr_channel_report_status(report, status);
+        publish_report(MQTT_API_NETWORK_LR_CHANNEL_SET_REPORT_TOPIC, report.dump(), false);
+    }
+
+    void NetworkManagementMqttApi::on_network_lr_channel_get(const std::string &topic, const std::string &message)
+    {
+        (void)message;
+        sl_log_debug(LOG_TAG.data(), "%s: %s", __func__, topic.c_str());
+
+        zwave_lr_channel_t channel = ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED;
+        bool auto_channel_support  = false;
+        bool auto_channel_active   = false;
+        sl_status_t status         = IS_RF_REGION_LR(zwapi_get_rf_region()) ? zwapi_get_long_range_channel(&channel, &auto_channel_support, &auto_channel_active) : SL_STATUS_NOT_SUPPORTED;
+
+        nlohmann::json report;
+        if (status == SL_STATUS_OK) {
+            report["lr_channel"]                     = zwave_lr_channel_config_to_string(channel);
+            report["auto_channel_selection_support"] = auto_channel_support;
+            report["auto_channel_selection_active"]  = auto_channel_active;
+        } else {
+            sl_log_error(LOG_TAG.data(), "LR Channel Get: failed with status %d", status);
+        }
+        lr_channel_report_status(report, status);
+        publish_report(MQTT_API_NETWORK_LR_CHANNEL_GET_REPORT_TOPIC, report.dump(), false);
     }
 
     void NetworkManagementMqttApi::on_network_node_remove_failed(const std::string &topic, const std::string &message)

@@ -23,6 +23,10 @@
 
 #define LOG_TAG "zwapi_protocol_basis"
 
+/// Z-Wave Long Range Channel Configuration bits of the Get Z-Wave Long Range Channel response
+#define LR_CHANNEL_CONFIGURATION_AUTO_SUPPORT_BIT 0x10  ///< bit 4: Auto channel selection support
+#define LR_CHANNEL_CONFIGURATION_AUTO_ACTIVE_BIT  0x20  ///< bit 5: Auto channel selection active
+
 /**
  * @brief Struct that helps us cache the RF Region and avoid
  *        querying the Z-Wave API all the time for something that
@@ -652,25 +656,55 @@ sl_status_t zwapi_get_long_range_nodes(uint16_t *number_of_bytes, zwave_nodemask
     return command_status;
 }
 
-sl_status_t zwapi_get_long_range_channel(uint8_t *lr_channel)
+sl_status_t zwapi_get_long_range_channel(zwave_lr_channel_t *lr_channel, bool *auto_channel_selection_support, bool *auto_channel_selection_active)
 {
     uint8_t response_length                   = 0;
     uint8_t response_buffer[FRAME_LENGTH_MAX] = {0};
     sl_status_t send_command_status           = zwapi_send_command_with_response(FUNC_ID_GET_LR_CHANNEL, NULL, 0, response_buffer, &response_length);
-    if (send_command_status == SL_STATUS_OK && response_length > IDX_DATA) {
-        *lr_channel = response_buffer[IDX_DATA];
+    if (send_command_status != SL_STATUS_OK) {
+        return send_command_status;
     }
-    return send_command_status;
+    // Response: channel byte; newer firmware adds a Long Range channel configuration byte.
+    if (response_length <= IDX_DATA) {
+        return SL_STATUS_FAIL;
+    }
+    uint8_t channel = response_buffer[IDX_DATA];
+    if (channel == ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED) {
+        return SL_STATUS_NOT_SUPPORTED;
+    }
+    if (channel != ZWAVE_LONG_RANGE_CHANNEL_A && channel != ZWAVE_LONG_RANGE_CHANNEL_B) {
+        return SL_STATUS_FAIL;
+    }
+    *lr_channel                     = (zwave_lr_channel_t)channel;
+    *auto_channel_selection_support = false;
+    *auto_channel_selection_active  = false;
+    if (response_length > (IDX_DATA + 1)) {
+        uint8_t configuration           = response_buffer[IDX_DATA + 1];
+        *auto_channel_selection_support = (configuration & LR_CHANNEL_CONFIGURATION_AUTO_SUPPORT_BIT) != 0;
+        *auto_channel_selection_active  = (configuration & LR_CHANNEL_CONFIGURATION_AUTO_ACTIVE_BIT) != 0;
+    }
+    return SL_STATUS_OK;
 }
 
-sl_status_t zwapi_set_long_range_channel(uint8_t lr_channel)
+sl_status_t zwapi_set_long_range_channel(zwave_lr_channel_t lr_channel)
 {
+    if (lr_channel != ZWAVE_LONG_RANGE_CHANNEL_A && lr_channel != ZWAVE_LONG_RANGE_CHANNEL_B && lr_channel != ZWAVE_LONG_RANGE_CHANNEL_AUTO) {
+        return SL_STATUS_INVALID_PARAMETER;
+    }
     uint8_t response_length                     = 0;
     uint8_t index                               = 0;
     uint8_t response_buffer[FRAME_LENGTH_MAX]   = {0};
     uint8_t request_buffer[REQUEST_BUFFER_SIZE] = {0};
-    request_buffer[index++]                     = lr_channel;
-    return zwapi_send_command_with_response(FUNC_ID_SET_LR_CHANNEL, request_buffer, index, response_buffer, &response_length);
+    request_buffer[index++]                     = (uint8_t)lr_channel;
+    sl_status_t send_command_status             = zwapi_send_command_with_response(FUNC_ID_SET_LR_CHANNEL, request_buffer, index, response_buffer, &response_length);
+    if (send_command_status != SL_STATUS_OK) {
+        return send_command_status;
+    }
+    // Response status
+    if (response_length > IDX_DATA && response_buffer[IDX_DATA] == ZW_COMMAND_RETURN_VALUE_TRUE) {
+        return SL_STATUS_OK;
+    }
+    return SL_STATUS_FAIL;
 }
 
 bool zwapi_supports_long_range()

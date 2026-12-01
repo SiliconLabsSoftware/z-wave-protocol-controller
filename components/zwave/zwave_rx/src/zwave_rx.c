@@ -84,7 +84,7 @@ static void zwave_rx_print_protocol_version(zwapi_protocol_version_information_t
     sl_log_info(LOG_TAG, "Z-Wave API protocol git commit: %s\n", git_commit_string);
 }
 
-sl_status_t zwave_rx_init(const zwapi_connection_params_t *connection_params, int *connection_fd, int16_t normal_tx_power_dbm, int16_t measured_0dBm_power, int16_t max_lr_tx_power_dbm, zwave_controller_region_t region)
+sl_status_t zwave_rx_init(const zwapi_connection_params_t *connection_params, int *connection_fd, int16_t normal_tx_power_dbm, int16_t measured_0dBm_power, int16_t max_lr_tx_power_dbm, zwave_controller_region_t region, zwave_lr_channel_t lr_channel)
 {
     // Register the local Z-Wave RX callbacks to the Z-Wave API callbacks
     zwave_rx_zwapi_callbacks.application_command_handler        = zwave_rx_application_command_handler;
@@ -184,6 +184,29 @@ sl_status_t zwave_rx_init(const zwapi_connection_params_t *connection_params, in
             return wait_status;
         }
     }
+    // Apply the configured Z-Wave Long Range channel. This is done after the
+    // soft reset so the module already runs in the configured RF region.
+    if (lr_channel != ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED && IS_RF_REGION_LR(zwapi_get_rf_region())) {
+        zwave_lr_channel_t current_lr_channel = ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED;
+        bool auto_channel_selection_support   = false;
+        bool auto_channel_selection_active    = false;
+        command_status                        = zwapi_get_long_range_channel(&current_lr_channel, &auto_channel_selection_support, &auto_channel_selection_active);
+        if (command_status != SL_STATUS_OK) {
+            sl_log_error(LOG_TAG, "Could not read the Z-Wave Long Range channel. Command status: %d\n", command_status);
+        } else {
+            // The module rejects setting A or B if it is already the active channel
+            bool already_applied = (lr_channel == ZWAVE_LONG_RANGE_CHANNEL_AUTO) ? auto_channel_selection_active : (!auto_channel_selection_active && current_lr_channel == lr_channel);
+            if (!already_applied) {
+                command_status = zwapi_set_long_range_channel(lr_channel);
+                if (command_status != SL_STATUS_OK) {
+                    sl_log_error(LOG_TAG, "Could not set the Z-Wave Long Range channel %s. Command status: %d\n", zwave_lr_channel_config_to_string(lr_channel), command_status);
+                } else {
+                    sl_log_info(LOG_TAG, "Z-Wave Long Range channel set to %s\n", zwave_lr_channel_config_to_string(lr_channel));
+                }
+            }
+        }
+    }
+
     // Try to set the node ID basetype to 16 bits disregarding the RF region
     command_status = zwapi_set_node_id_basetype(NODEID_16BITS);
     if (command_status != SL_STATUS_OK) {

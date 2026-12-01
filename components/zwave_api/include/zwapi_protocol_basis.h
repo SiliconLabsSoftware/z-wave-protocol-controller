@@ -23,6 +23,7 @@
 #include <stdbool.h>
 #include "sl_status.h"
 #include "zwave_rf_region.h"
+#include "zwave_lr_channel_config.h"
 #include "zwave_node_id_definitions.h"
 
 #ifdef __cplusplus
@@ -662,22 +663,28 @@ sl_status_t zwapi_get_full_node_list(zwave_nodemask_t node_list);
 /**
  * @brief Get the Z-Wave Long Range radio channel in use
  *
- * @param lr_channel The Z-Wave Long Range radio channel currecntly in use
- * @returns SL_STATUS_OK in case of success, SL_STATUS_FAIL otherwise.
+ * @param lr_channel The Z-Wave Long Range radio channel currently in use (A or B)
+ * @param auto_channel_selection_support True if the module supports Long Range automatic channel selection
+ * @param auto_channel_selection_active True if Long Range automatic channel selection is active
+ * @returns SL_STATUS_OK in case of success, SL_STATUS_NOT_SUPPORTED if the command
+ * is not supported or the module reports that Long Range is not supported,
+ * SL_STATUS_FAIL otherwise.
  *
  * aka GetLongRangeChannel
  */
-sl_status_t zwapi_get_long_range_channel(uint8_t *lr_channel);
+sl_status_t zwapi_get_long_range_channel(zwave_lr_channel_t *lr_channel, bool *auto_channel_selection_support, bool *auto_channel_selection_active);
 
 /**
  * @brief Set the Z-Wave Long Range radio channel in use
  *
- * @param lr_channel The value intended to set for current Z-Wave Long Range radio channel
- * @returns SL_STATUS_OK in case of success, SL_STATUS_FAIL otherwise.
+ * @param lr_channel A, B or auto. The module rejects the command if A or B is already the active channel.
+ * @returns SL_STATUS_OK if the module accepted the channel, SL_STATUS_NOT_SUPPORTED
+ * if the command is not supported, SL_STATUS_INVALID_PARAMETER if @p lr_channel
+ * is not A, B or auto, SL_STATUS_FAIL otherwise.
  *
  * aka SetLongRangeChannel
  */
-sl_status_t zwapi_set_long_range_channel(uint8_t lr_channel);
+sl_status_t zwapi_set_long_range_channel(zwave_lr_channel_t lr_channel);
 
 /**
  * @brief Enable Auto Programming mode
