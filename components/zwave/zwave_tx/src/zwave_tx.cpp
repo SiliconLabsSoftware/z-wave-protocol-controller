@@ -238,14 +238,9 @@ void zwave_tx_set_transport_service_rx_node(zwave_node_id_t remote_node_id)
     zwave_tx_process_set_transport_service_rx_node(remote_node_id);
 }
 
-const uint8_t *zwave_tx_get_frame(zwave_tx_session_id_t session_id)
+sl_status_t zwave_tx_get_frame(zwave_tx_session_id_t session_id, uint8_t *frame, uint16_t *frame_length)
 {
-    return tx_queue.get_frame(session_id);
-}
-
-uint16_t zwave_tx_get_frame_length(zwave_tx_session_id_t session_id)
-{
-    return tx_queue.get_frame_length(session_id);
+    return tx_queue.get_frame(session_id, frame, frame_length);
 }
 
 bool zwave_tx_has_frames_for_node(zwave_node_id_t node_id)

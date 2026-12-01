@@ -294,20 +294,15 @@ void zwave_tx_set_expected_frames(zwave_node_id_t remote_node_id, uint8_t number
 void zwave_tx_set_transport_service_rx_node(zwave_node_id_t remote_node_id);
 
 /**
- * @brief Returns a pointer to frame data for a given Z-Wave Tx session ID.
- * @param  session_id Session id returned by zwave_tx_send_data for a queue element
+ * @brief Copies the frame data for a given Z-Wave Tx session ID.
+ * @param  session_id   Session id returned by zwave_tx_send_data for a queue element
+ * @param  frame        Buffer of at least ZWAVE_MAX_FRAME_SIZE bytes where to copy the payload
+ * @param  frame_length Variable where to copy the payload length
  *
- * @returns NULL if the session ID is not found, else a pointer to a payload.
+ * @returns SL_STATUS_OK if the payload was copied, SL_STATUS_NOT_FOUND if the
+ *          session ID is not found.
  */
-const uint8_t *zwave_tx_get_frame(zwave_tx_session_id_t session_id);
-
-/**
- * @brief Returns the length of a frame in the Z-Wave Tx Queue.
- * @param  session_id Session id returned by zwave_tx_send_data for a queue element
- *
- * @returns 0 if the session ID is not found, the length of the frame in bytes.
- */
-uint16_t zwave_tx_get_frame_length(zwave_tx_session_id_t session_id);
+sl_status_t zwave_tx_get_frame(zwave_tx_session_id_t session_id, uint8_t *frame, uint16_t *frame_length);
 
 /**
  * @brief Verifies if we have frames in the queue to send to a NodeID.

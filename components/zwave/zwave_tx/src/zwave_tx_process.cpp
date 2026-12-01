@@ -496,7 +496,9 @@ static bool zwave_tx_can_ignore_incoming_frames()
         }
     } else if (state == ZWAVE_TX_STATE_IDLE) {
         // We are idle, take the highest priority element from the queue.
-        next_element = *tx_queue.first_in_queue();
+        if (SL_STATUS_OK != tx_queue.first_in_queue(&next_element)) {
+            return false;
+        }
     } else if (state == ZWAVE_TX_STATE_BACKOFF) {
         // Pre-empt back-off for a standalone SOS/MOS Nonce Report even while
         // S2 still has an application send callback pending (radio may be idle).
@@ -560,7 +562,9 @@ static void zwave_tx_process_send_next_message_step()
         // We are idle, take the highest priority element from the queue.
         // Do not set TRANSMISSION_ONGOING until we know is_frame_to_be_sent will
         // actually dispatch.
-        current_element                    = *tx_queue.first_in_queue();
+        if (SL_STATUS_OK != tx_queue.first_in_queue(&current_element)) {
+            return;
+        }
         zwave_tx_queue_element_t alternate = {};
         if (idle_head_only_waiting_for_replies(current_element)) {
             if (tx_queue.find_best_unsent_by_qos(&alternate) == SL_STATUS_OK) {
