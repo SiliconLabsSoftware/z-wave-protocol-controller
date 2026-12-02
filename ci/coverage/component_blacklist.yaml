@@ -13,7 +13,6 @@ blacklist:
   - components/command_classes/command_class_manufacturer_specific
   - components/command_classes/command_class_multi_channel
   - components/command_classes/command_class_multi_cmd
-  - components/command_classes/command_class_notification
   - components/command_classes/command_class_powerlevel
   - components/command_classes/command_class_security
   - components/command_classes/command_class_security_2
