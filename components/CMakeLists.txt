@@ -50,7 +50,7 @@ math(EXPR COMPONENT_EVENT_BASE "${COMPONENT_EVENT_BASE} + ${COMPONENT_EVENT_BASE
 math(EXPR COMPONENT_ATTRIBUTE_BASE "${COMPONENT_ATTRIBUTE_BASE} + ${COMPONENT_ATTRIBUTE_BASE_STEP}")
 add_subdirectory(network_monitor)
 add_subdirectory(discovery)
-add_subdirectory(security)
+add_subdirectory(network_keys_dump)
 add_subdirectory(jamming_detection)
 
 math(EXPR COMPONENT_EVENT_BASE "${COMPONENT_EVENT_BASE} + ${COMPONENT_EVENT_BASE_STEP}")

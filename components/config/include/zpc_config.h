@@ -107,15 +107,15 @@ typedef struct {
         ///< OTA cache path, writable location where we can cache OTA images
         const char *ota_cache_path;
 
-        ///< Master switch for the Security Keys Dump MQTT request. Defaults
+        ///< Master switch for the Network Keys Dump MQTT request. Defaults
         ///< to false.
-        bool security_keys_dump_enable;
+        bool network_keys_dump_enable;
         ///< Path to a PEM-encoded X25519 recipient public key. The dump file
         ///< is encrypted with this key.
-        const char *security_keys_dump_recipient_pubkey_path;
+        const char *network_keys_dump_recipient_pubkey_path;
         ///< Destination directory for the encrypted dump file. The file
         ///< basename is always <home_id>.bin and is written with mode 0600.
-        const char *security_keys_dump_output_dir;
+        const char *network_keys_dump_output_dir;
 
         ///< Should we return the NCP version and exit?
         bool ncp_version;

@@ -44,7 +44,6 @@ blacklist:
   - components/platform/log
   - components/platform/threading
   - components/platform/timer
-  - components/security
   - components/smartstart
   - components/state_machine
   - components/system
