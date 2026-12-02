@@ -19,7 +19,7 @@ namespace
 namespace crypto
 {
 
-    sl_status_t Crypto::aes_cbc_mac(std::span<const uint8_t, crypto::aes_key_size> key, std::span<const uint8_t, crypto::aes_block_size> iv, std::span<const uint8_t> data, std::span<uint8_t, crypto::aes_block_size> mac) const
+    sl_status_t Crypto::aes_cbc_mac(std::span<const uint8_t, crypto::aes_128_key_size> key, std::span<const uint8_t, crypto::aes_block_size> iv, std::span<const uint8_t> data, std::span<uint8_t, crypto::aes_block_size> mac) const
     {
         ScopedKey imported_key(psa_wrappers_);
         ScopedCipherOperation operation(psa_wrappers_);
@@ -28,7 +28,7 @@ namespace crypto
             return psa_status_to_sl_status(status);
         }
 
-        status = imported_key.import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_CBC_NO_PADDING, key, PSA_KEY_TYPE_AES, crypto::aes_key_bits);
+        status = imported_key.import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_CBC_NO_PADDING, key, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits);
         if (status != PSA_SUCCESS) {
             return psa_status_to_sl_status(status);
         }

@@ -11,18 +11,15 @@
  *
  *****************************************************************************/
 
-#include "security_keys_dump_mqtt_api.hpp"
-#include "seal_x25519.hpp"
-#include "security_keys_dump_writer.hpp"
+#include "network_keys_dump_mqtt_api.hpp"
 
 #include "fmt/format.h"
 #include "log.h"
 #include "nlohmann/json.hpp"
+#include "secure_memzero.h"
 #include "zpc_config.h"
 #include "zwave_network_management.h"
 #include "zwave_s2_keystore.h"
-
-#include <openssl/crypto.h>
 
 #include <array>
 #include <cerrno>
@@ -37,7 +34,7 @@ namespace zwave_command_class
 {
     namespace
     {
-        constexpr std::string_view LOG_TAG = "security_keys_dump_mqtt_api";
+        constexpr std::string_view LOG_TAG = "network_keys_dump_mqtt_api";
 
         // 6 YAML lines, each "<class_name>: '<hex_encoded_key>'\n". Longest
         // class name is "S2_AUTHENTICATED_LR" (19), longest line = 56 B,
@@ -74,7 +71,7 @@ namespace zwave_command_class
                 }
                 ~MlockGuard()
                 {
-                    OPENSSL_cleanse(p_, n_);
+                    secure_memzero(p_, n_);
                     (void)munlock(p_, n_);  // No-op if mlock failed; nothing useful to do on error.
                 }
                 MlockGuard(const MlockGuard &)            = delete;
@@ -86,49 +83,79 @@ namespace zwave_command_class
         };
     }  // namespace
 
-    void SecurityKeysDumpMqttApi::setup_mqtt_api()
+    void NetworkKeysDumpMqttApi::setup_mqtt_api()
     {
-        subscribe_topic(SecurityKeysDumpMqttApi::MQTT_API_DUMP_SECURITY_KEYS_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::SecurityKeysDumpMqttApi::on_dump_security_keys(topic, message); });
+        subscribe_topic(NetworkKeysDumpMqttApi::MQTT_API_DUMP_NETWORK_KEYS_TOPIC, [this](const std::string &topic, const std::string &message) { on_dump_network_keys(topic, message); });
     }
 
-    sl_status_t SecurityKeysDumpMqttApi::initialize()
+    sl_status_t NetworkKeysDumpMqttApi::initialize()
     {
         setup_mqtt_api();
         return SL_STATUS_OK;
     }
 
-    int SecurityKeysDumpMqttApi::shutdown()
+    int NetworkKeysDumpMqttApi::shutdown()
     {
         return 0;
     }
 
-    std::string SecurityKeysDumpMqttApi::name() const
+    std::string NetworkKeysDumpMqttApi::name() const
     {
-        return "Security Keys Dump MQTT API";
+        return "Network Keys Dump MQTT API";
     }
 
-    void SecurityKeysDumpMqttApi::publish_report_status(report_status status)
+    void NetworkKeysDumpMqttApi::publish_report_status(report_status status)
     {
         nlohmann::json report;
-        report["status"] = static_cast<int>(status);
-        publish_report(MQTT_API_DUMP_SECURITY_KEYS_REPORT_TOPIC, report.dump(), false);
+        if (status == report_status::ok) {
+            report["status"] = MQTT_STATUS_SUCCESS;
+            publish_report(MQTT_API_DUMP_NETWORK_KEYS_REPORT_TOPIC, report.dump(), false);
+            return;
+        }
+
+        std::string_view reason;
+        switch (status) {
+            case report_status::feature_disabled:
+                reason = "feature_disabled";
+                break;
+            case report_status::missing_config:
+                reason = "missing_config";
+                break;
+            case report_status::pubkey_load_failed:
+                reason = "pubkey_load_failed";
+                break;
+            case report_status::collect_failed:
+                reason = "collect_failed";
+                break;
+            case report_status::seal_failed:
+                reason = "seal_failed";
+                break;
+            case report_status::file_write_failed:
+                reason = "file_write_failed";
+                break;
+            case report_status::ok:
+                break;
+        }
+        report["status"] = MQTT_STATUS_FAIL;
+        report["reason"] = reason;
+        publish_report(MQTT_API_DUMP_NETWORK_KEYS_REPORT_TOPIC, report.dump(), false);
     }
 
-    void SecurityKeysDumpMqttApi::on_dump_security_keys(const std::string &topic, const std::string &message)
+    void NetworkKeysDumpMqttApi::on_dump_network_keys(const std::string &topic, const std::string &message)
     {
         (void)topic;
         (void)message;
 
         // 1. Feature must be explicitly enabled in config.
         const zpc_config_t *cfg = zpc_get_config();
-        if (cfg == nullptr || !cfg->security_keys_dump_enable) {
+        if (cfg == nullptr || !cfg->network_keys_dump_enable) {
             sl_log_warning(LOG_TAG.data(), "Dump request received but feature is disabled");
             publish_report_status(report_status::feature_disabled);
             return;
         }
 
-        const std::string pubkey_path = (cfg->security_keys_dump_recipient_pubkey_path != nullptr) ? cfg->security_keys_dump_recipient_pubkey_path : "";
-        const std::string out_dir     = (cfg->security_keys_dump_output_dir != nullptr) ? cfg->security_keys_dump_output_dir : "";
+        const std::string pubkey_path = (cfg->network_keys_dump_recipient_pubkey_path != nullptr) ? cfg->network_keys_dump_recipient_pubkey_path : "";
+        const std::string out_dir     = (cfg->network_keys_dump_output_dir != nullptr) ? cfg->network_keys_dump_output_dir : "";
         if (pubkey_path.empty() || out_dir.empty()) {
             sl_log_error(LOG_TAG.data(), "Config missing pubkey_path='%s' output_dir='%s'", pubkey_path.c_str(), out_dir.c_str());
             publish_report_status(report_status::missing_config);
@@ -154,7 +181,7 @@ namespace zwave_command_class
         // 3. Seal the plaintext to the recipient public key.
         std::vector<uint8_t> envelope;
         std::array<uint8_t, 32> recipient_fp {};
-        st = security::seal_to_x25519_pem(pubkey_path, plaintext.data(), plaintext_len, envelope, &recipient_fp);
+        st = dump_.seal_to_x25519_pem(pubkey_path, plaintext.data(), plaintext_len, envelope, &recipient_fp);
 
         if (st != SL_STATUS_OK) {
             const report_status seal_status = (st == SL_STATUS_NOT_FOUND || st == SL_STATUS_INVALID_TYPE || st == SL_STATUS_FAIL) ? report_status::pubkey_load_failed : report_status::seal_failed;
@@ -164,9 +191,9 @@ namespace zwave_command_class
         }
 
         // 4. Write the ciphertext atomically with hardened perms.
-        st = security::write_security_keys_dump(out_path, envelope.data(), envelope.size());
+        st = dump_.write_network_keys_dump(out_path, envelope.data(), envelope.size());
         if (st != SL_STATUS_OK) {
-            sl_log_error(LOG_TAG.data(), "write_security_keys_dump('%s') failed (%d)", out_path.c_str(), static_cast<int>(st));
+            sl_log_error(LOG_TAG.data(), "write_network_keys_dump('%s') failed (%d)", out_path.c_str(), static_cast<int>(st));
             publish_report_status(report_status::file_write_failed);
             return;
         }

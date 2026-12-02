@@ -34,7 +34,7 @@ namespace
     {
         uint8_t calculated_mac[16];
 
-        ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_cmac_compute(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size), std::span<const uint8_t>(message, message_len), std::span<uint8_t, crypto::aes_cmac_output_len>(calculated_mac, crypto::aes_cmac_output_len)));
+        ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_cmac_compute(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size), std::span<const uint8_t>(message, message_len), std::span<uint8_t, crypto::aes_cmac_output_len>(calculated_mac, crypto::aes_cmac_output_len)));
         ExpectBytesEq(expected_mac, calculated_mac, 16);
     }
 }  // namespace
@@ -77,9 +77,9 @@ TEST_F(AesCmac, Rfc4493Example4)
 
 TEST_F(AesCmac, ComputeCppApi)
 {
-    const std::array<uint8_t, crypto::aes_key_size> key = {0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6, 0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c};
-    const uint8_t message[]                             = {0x6b, 0xc1, 0xbe, 0xe2, 0x2e, 0x40, 0x9f, 0x96, 0xe9, 0x3d, 0x7e, 0x11, 0x73, 0x93, 0x17, 0x2a};
-    const uint8_t expected_mac[]                        = {0x07, 0x0a, 0x16, 0xb4, 0x6b, 0x4d, 0x41, 0x44, 0xf7, 0x9b, 0xdd, 0x9d, 0xd0, 0x4a, 0x28, 0x7c};
+    const std::array<uint8_t, crypto::aes_128_key_size> key = {0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6, 0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c};
+    const uint8_t message[]                                 = {0x6b, 0xc1, 0xbe, 0xe2, 0x2e, 0x40, 0x9f, 0x96, 0xe9, 0x3d, 0x7e, 0x11, 0x73, 0x93, 0x17, 0x2a};
+    const uint8_t expected_mac[]                            = {0x07, 0x0a, 0x16, 0xb4, 0x6b, 0x4d, 0x41, 0x44, 0xf7, 0x9b, 0xdd, 0x9d, 0xd0, 0x4a, 0x28, 0x7c};
     std::array<uint8_t, crypto::aes_cmac_output_len> mac {};
 
     ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_cmac_compute(key, std::span<const uint8_t>(message, sizeof(message)), mac));
@@ -96,7 +96,7 @@ TEST_F(AesCmacInjection, ReleasesKeyWhenOperationFails)
 {
     ::testing::InSequence sequence;
     EXPECT_CALL(mock, crypto_init()).WillOnce(Return(PSA_SUCCESS));
-    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_SIGN_MESSAGE, PSA_ALG_CMAC, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
+    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_SIGN_MESSAGE, PSA_ALG_CMAC, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
     EXPECT_CALL(mock, mac_compute(42, PSA_ALG_CMAC, SameBuffer(std::span(input)), SameBuffer(std::span(output)), _)).WillOnce(Return(PSA_ERROR_BAD_STATE));
     EXPECT_CALL(mock, destroy_key(42)).WillOnce(Return(PSA_SUCCESS));
 
@@ -109,7 +109,7 @@ TEST_F(AesCmacInjection, ChecksOutputLengthAndReleasesKey)
         SCOPED_TRACE(length);
         ::testing::InSequence sequence;
         EXPECT_CALL(mock, crypto_init()).WillOnce(Return(PSA_SUCCESS));
-        EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_SIGN_MESSAGE, PSA_ALG_CMAC, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
+        EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_SIGN_MESSAGE, PSA_ALG_CMAC, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
         EXPECT_CALL(mock, mac_compute(42, PSA_ALG_CMAC, SameBuffer(std::span(input)), SameBuffer(std::span(output)), _)).WillOnce(::testing::DoAll(::testing::SetArgReferee<4>(length), Return(PSA_SUCCESS)));
         EXPECT_CALL(mock, destroy_key(42)).WillOnce(Return(PSA_SUCCESS));
 

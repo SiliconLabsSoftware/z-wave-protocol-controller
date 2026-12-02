@@ -90,4 +90,66 @@ namespace crypto
         return psa_generate_random(output.data(), output.size());
     }
 
+    psa_status_t PsaWrappers::hash_compute(psa_algorithm_t algorithm, std::span<const uint8_t> input, std::span<uint8_t> hash, size_t &hash_length)
+    {
+        const uint8_t empty = 0;
+        return psa_hash_compute(algorithm, input.empty() ? &empty : input.data(), input.size(), hash.data(), hash.size(), &hash_length);
+    }
+
+    psa_status_t PsaWrappers::key_derivation_setup(psa_key_derivation_operation_t &operation, psa_algorithm_t algorithm)
+    {
+        return psa_key_derivation_setup(&operation, algorithm);
+    }
+
+    psa_status_t PsaWrappers::key_derivation_input_bytes(psa_key_derivation_operation_t &operation, psa_key_derivation_step_t step, std::span<const uint8_t> data)
+    {
+        const uint8_t empty = 0;
+        return psa_key_derivation_input_bytes(&operation, step, data.empty() ? &empty : data.data(), data.size());
+    }
+
+    psa_status_t PsaWrappers::key_derivation_output_bytes(psa_key_derivation_operation_t &operation, std::span<uint8_t> output, size_t &output_length)
+    {
+        uint8_t empty     = 0;
+        const auto status = psa_key_derivation_output_bytes(&operation, output.empty() ? &empty : output.data(), output.size());
+        if (status == PSA_SUCCESS) {
+            output_length = output.size();
+        }
+        return status;
+    }
+
+    psa_status_t PsaWrappers::key_derivation_abort(psa_key_derivation_operation_t &operation)
+    {
+        return psa_key_derivation_abort(&operation);
+    }
+
+    void PsaWrappers::pk_init(mbedtls_pk_context &ctx)
+    {
+        mbedtls_pk_init(&ctx);
+    }
+
+    void PsaWrappers::pk_free(mbedtls_pk_context &ctx)
+    {
+        mbedtls_pk_free(&ctx);
+    }
+
+    int PsaWrappers::pk_parse_public_key(mbedtls_pk_context &ctx, std::span<const uint8_t> key)
+    {
+        return mbedtls_pk_parse_public_key(&ctx, key.data(), key.size());
+    }
+
+    psa_key_type_t PsaWrappers::pk_get_key_type(const mbedtls_pk_context &ctx)
+    {
+        return mbedtls_pk_get_key_type(&ctx);
+    }
+
+    size_t PsaWrappers::pk_get_bitlen(const mbedtls_pk_context &ctx)
+    {
+        return mbedtls_pk_get_bitlen(&ctx);
+    }
+
+    int PsaWrappers::pk_write_pubkey_psa(const mbedtls_pk_context &ctx, std::span<uint8_t> output, size_t &output_length)
+    {
+        return mbedtls_pk_write_pubkey_psa(&ctx, output.data(), output.size(), &output_length);
+    }
+
 }  // namespace crypto

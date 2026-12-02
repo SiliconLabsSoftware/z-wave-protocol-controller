@@ -28,6 +28,14 @@ add_zpc_gtest(NAME test_aes_cmac SRCS test_aes_cmac.cpp LIBS crypto_test_helpers
 
 add_zpc_gtest(NAME test_aes_ccm SRCS test_aes_ccm.cpp LIBS crypto_test_helpers crypto)
 
+add_zpc_gtest(NAME test_aes_gcm SRCS test_aes_gcm.cpp LIBS crypto_test_helpers crypto)
+
+add_zpc_gtest(NAME test_sha256 SRCS test_sha256.cpp LIBS crypto_test_helpers crypto)
+
+add_zpc_gtest(NAME test_hkdf SRCS test_hkdf.cpp LIBS crypto_test_helpers crypto)
+
+add_zpc_gtest(NAME test_pem SRCS test_pem.cpp LIBS crypto_test_helpers crypto)
+
 add_zpc_gtest(NAME test_x25519 SRCS test_x25519.cpp LIBS crypto_test_helpers crypto)
 
 add_zpc_gtest(

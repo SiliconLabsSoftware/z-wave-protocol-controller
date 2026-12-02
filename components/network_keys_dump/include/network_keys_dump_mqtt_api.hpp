@@ -19,17 +19,18 @@
  *
  * The feature is OFF by default. To enable it, set in the config file:
  *
- *     security.security_keys_dump_enable: true
- *     security.security_keys_dump_recipient_pubkey_path: "/etc/zpc/dump_pub.pem"
- *     security.security_keys_dump_output_path: "/var/lib/zpc/keys_dump.bin"
+ *     security.network_keys_dump_enable: true
+ *     security.network_keys_dump_recipient_pubkey_path: "/etc/zpc/dump_pub.pem"
+ *     security.network_keys_dump_output_path: "/var/lib/zpc/keys_dump.bin"
  *
- * See `doc/security_keys_dump_mqtt_api.md` for details.
+ * See `doc/network_keys_dump_mqtt_api.md` for details.
  */
 
-#ifndef SECURITY_KEYS_DUMP_MQTT_API_HPP
-#define SECURITY_KEYS_DUMP_MQTT_API_HPP
+#ifndef NETWORK_KEYS_DUMP_MQTT_API_HPP
+#define NETWORK_KEYS_DUMP_MQTT_API_HPP
 
 #include "mqtt_api_base.hpp"
+#include "network_keys_dump.hpp"
 #include "sl_status.h"
 
 #include <string>
@@ -38,13 +39,13 @@
 namespace zwave_command_class
 {
     /**
-     * @brief MQTT API for the encrypted security keys dump feature.
+     * @brief MQTT API for the encrypted network keys dump feature.
      */
-    class SecurityKeysDumpMqttApi : public MqttApiBase, public Initializable
+    class NetworkKeysDumpMqttApi : public MqttApiBase, public Initializable
     {
         public:
-            SecurityKeysDumpMqttApi()           = default;
-            ~SecurityKeysDumpMqttApi() override = default;
+            explicit NetworkKeysDumpMqttApi(network_keys_dump::NetworkKeysDumpInterface &dump) : dump_(dump) {}
+            ~NetworkKeysDumpMqttApi() override = default;
 
             void setup_mqtt_api() override;
             sl_status_t initialize() override;
@@ -52,8 +53,8 @@ namespace zwave_command_class
             std::string name() const override;
 
         private:
-            inline static const std::string MQTT_API_DUMP_SECURITY_KEYS_TOPIC        = "Network/DumpSecurityKeys";
-            inline static const std::string MQTT_API_DUMP_SECURITY_KEYS_REPORT_TOPIC = MQTT_API_DUMP_SECURITY_KEYS_TOPIC + "/Report";
+            inline static const std::string MQTT_API_DUMP_NETWORK_KEYS_TOPIC        = "Network/DumpNetworkKeys";
+            inline static const std::string MQTT_API_DUMP_NETWORK_KEYS_REPORT_TOPIC = MQTT_API_DUMP_NETWORK_KEYS_TOPIC + "/Report";
 
             enum class report_status : int {
                 ok                 = 0,
@@ -65,9 +66,11 @@ namespace zwave_command_class
                 file_write_failed  = 6,
             };
 
-            static void on_dump_security_keys(const std::string &topic, const std::string &message);
+            void on_dump_network_keys(const std::string &topic, const std::string &message);
             static void publish_report_status(report_status status);
+
+            network_keys_dump::NetworkKeysDumpInterface &dump_;
     };
 }  // namespace zwave_command_class
 
-#endif  // SECURITY_KEYS_DUMP_MQTT_API_HPP
+#endif  // NETWORK_KEYS_DUMP_MQTT_API_HPP

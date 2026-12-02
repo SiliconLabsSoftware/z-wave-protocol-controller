@@ -11,20 +11,25 @@
 namespace crypto
 {
 
-    inline constexpr std::size_t aes_key_bits              = 128;
-    inline constexpr std::size_t aes_key_size              = 16;
-    inline constexpr std::size_t aes_block_size            = 16;
-    inline constexpr std::size_t aes_cmac_output_len       = aes_block_size;
-    inline constexpr std::size_t aes_ctr_drbg_seed_size    = aes_block_size + aes_key_size;
-    inline constexpr std::size_t aes_ctr_drbg_output_size  = 16;
-    inline constexpr std::size_t x25519_key_bits           = 255;
-    inline constexpr std::size_t x25519_private_key_size   = 32;
-    inline constexpr std::size_t x25519_public_key_size    = 32;
-    inline constexpr std::size_t x25519_shared_secret_size = 32;
+    inline constexpr std::size_t aes_128_key_bits           = 128;
+    inline constexpr std::size_t aes_128_key_size           = 16;
+    inline constexpr std::size_t aes_256_key_bits           = 256;
+    inline constexpr std::size_t aes_256_key_size           = 32;
+    inline constexpr std::size_t aes_gcm_iv_size            = 12;
+    inline constexpr std::size_t aes_gcm_tag_size           = 16;
+    inline constexpr std::size_t sha256_digest_size         = 32;
+    inline constexpr std::size_t aes_block_size             = 16;
+    inline constexpr std::size_t aes_cmac_output_len        = aes_block_size;
+    inline constexpr std::size_t aes_128_ctr_drbg_seed_size = aes_block_size + aes_128_key_size;
+    inline constexpr std::size_t aes_ctr_drbg_output_size   = 16;
+    inline constexpr std::size_t x25519_key_bits            = 255;
+    inline constexpr std::size_t x25519_private_key_size    = 32;
+    inline constexpr std::size_t x25519_public_key_size     = 32;
+    inline constexpr std::size_t x25519_shared_secret_size  = 32;
 
     struct CtrDrbgContext {
             std::array<std::uint8_t, aes_block_size> counter;
-            std::array<std::uint8_t, aes_key_size> key;
+            std::array<std::uint8_t, aes_128_key_size> key;
     };
 
     /**
@@ -45,7 +50,7 @@ namespace crypto
              * @param[out] output Buffer receiving the 16-byte ciphertext.
              * @return SL_STATUS_OK on success, otherwise an error status.
              */
-            virtual sl_status_t aes_ecb_encrypt(std::span<const std::uint8_t, aes_key_size> key, std::span<const std::uint8_t, aes_block_size> input, std::span<std::uint8_t, aes_block_size> output) const = 0;
+            virtual sl_status_t aes_ecb_encrypt(std::span<const std::uint8_t, aes_128_key_size> key, std::span<const std::uint8_t, aes_block_size> input, std::span<std::uint8_t, aes_block_size> output) const = 0;
 
             /**
              * @brief Decrypt one block using AES-128 ECB without padding.
@@ -55,7 +60,7 @@ namespace crypto
              * @param[out] output Buffer receiving the 16-byte plaintext.
              * @return SL_STATUS_OK on success, otherwise an error status.
              */
-            virtual sl_status_t aes_ecb_decrypt(std::span<const std::uint8_t, aes_key_size> key, std::span<const std::uint8_t, aes_block_size> input, std::span<std::uint8_t, aes_block_size> output) const = 0;
+            virtual sl_status_t aes_ecb_decrypt(std::span<const std::uint8_t, aes_128_key_size> key, std::span<const std::uint8_t, aes_block_size> input, std::span<std::uint8_t, aes_block_size> output) const = 0;
 
             /**
              * @brief Encrypt and authenticate a message using AES-128 CCM.
@@ -72,7 +77,7 @@ namespace crypto
              * @return SL_STATUS_OK on success, SL_STATUS_WOULD_OVERFLOW if the output is too small, otherwise an error status.
              */
             virtual sl_status_t
-              aes_ccm_encrypt(std::span<const std::uint8_t, aes_key_size> key, std::size_t tag_len, std::span<const std::uint8_t> nonce, std::span<const std::uint8_t> aad, std::span<const std::uint8_t> plaintext, std::span<std::uint8_t> ciphertext, std::size_t &ciphertext_len) const
+              aes_ccm_encrypt(std::span<const std::uint8_t, aes_128_key_size> key, std::size_t tag_len, std::span<const std::uint8_t> nonce, std::span<const std::uint8_t> aad, std::span<const std::uint8_t> plaintext, std::span<std::uint8_t> ciphertext, std::size_t &ciphertext_len) const
               = 0;
 
             /**
@@ -89,7 +94,8 @@ namespace crypto
              * @param[out] plaintext_len Plaintext bytes written on success, excluding the tag.
              * @return SL_STATUS_OK on success, SL_STATUS_INVALID_SIGNATURE if authentication fails, otherwise an error status.
              */
-            virtual sl_status_t aes_ccm_decrypt(std::span<const std::uint8_t, aes_key_size> key, std::size_t tag_len, std::span<const std::uint8_t> nonce, std::span<const std::uint8_t> aad, std::span<const std::uint8_t> ciphertext, std::span<std::uint8_t> plaintext, std::size_t &plaintext_len) const
+            virtual sl_status_t
+              aes_ccm_decrypt(std::span<const std::uint8_t, aes_128_key_size> key, std::size_t tag_len, std::span<const std::uint8_t> nonce, std::span<const std::uint8_t> aad, std::span<const std::uint8_t> ciphertext, std::span<std::uint8_t> plaintext, std::size_t &plaintext_len) const
               = 0;
 
             /**
@@ -100,7 +106,7 @@ namespace crypto
              * @param[out] mac Buffer receiving the 16-byte MAC.
              * @return SL_STATUS_OK on success, otherwise an error status.
              */
-            virtual sl_status_t aes_cmac_compute(std::span<const std::uint8_t, aes_key_size> key, std::span<const std::uint8_t> message, std::span<std::uint8_t, aes_cmac_output_len> mac) const = 0;
+            virtual sl_status_t aes_cmac_compute(std::span<const std::uint8_t, aes_128_key_size> key, std::span<const std::uint8_t> message, std::span<std::uint8_t, aes_cmac_output_len> mac) const = 0;
 
             /**
              * @brief Encrypt or decrypt data in place using AES-128 OFB.
@@ -110,7 +116,7 @@ namespace crypto
              * @param[in,out] data Bytes to XOR with the keystream; may be empty.
              * @return SL_STATUS_OK on success, otherwise an error status.
              */
-            virtual sl_status_t aes_ofb_xor(std::span<const std::uint8_t, aes_key_size> key, std::span<const std::uint8_t, aes_block_size> iv, std::span<std::uint8_t> data) const = 0;
+            virtual sl_status_t aes_ofb_xor(std::span<const std::uint8_t, aes_128_key_size> key, std::span<const std::uint8_t, aes_block_size> iv, std::span<std::uint8_t> data) const = 0;
 
             /**
              * @brief Compute the AES-128 CBC-MAC used by S0.
@@ -123,7 +129,7 @@ namespace crypto
              * @param[out] mac Buffer receiving the final 16-byte encrypted block.
              * @return SL_STATUS_OK on success, otherwise an error status.
              */
-            virtual sl_status_t aes_cbc_mac(std::span<const std::uint8_t, aes_key_size> key, std::span<const std::uint8_t, aes_block_size> iv, std::span<const std::uint8_t> data, std::span<std::uint8_t, aes_block_size> mac) const = 0;
+            virtual sl_status_t aes_cbc_mac(std::span<const std::uint8_t, aes_128_key_size> key, std::span<const std::uint8_t, aes_block_size> iv, std::span<const std::uint8_t> data, std::span<std::uint8_t, aes_block_size> mac) const = 0;
 
             /**
              * @brief Fill a buffer with cryptographically secure random bytes.
@@ -160,7 +166,7 @@ namespace crypto
              * @param pers_string 32-byte personalization string, XORed with the entropy input.
              * @return SL_STATUS_OK on success, otherwise an error status.
              */
-            virtual sl_status_t aes_ctr_drbg_init(CtrDrbgContext &ctx, std::span<const std::uint8_t, aes_ctr_drbg_seed_size> entropy_input, std::span<const std::uint8_t, aes_ctr_drbg_seed_size> pers_string) const = 0;
+            virtual sl_status_t aes_ctr_drbg_init(CtrDrbgContext &ctx, std::span<const std::uint8_t, aes_128_ctr_drbg_seed_size> entropy_input, std::span<const std::uint8_t, aes_128_ctr_drbg_seed_size> pers_string) const = 0;
 
             /**
              * @brief Generate 16 bytes and advance the AES-128 CTR-DRBG state.
@@ -170,6 +176,52 @@ namespace crypto
              * @return SL_STATUS_OK on success, SL_STATUS_INVALID_PARAMETER for an invalid output span, otherwise an error status.
              */
             virtual sl_status_t aes_ctr_drbg_generate(CtrDrbgContext &ctx, std::span<std::uint8_t> out) const = 0;
+
+            /**
+             * @brief Compute the SHA-256 digest of a message.
+             *
+             * @param message Message bytes; may be empty.
+             * @param[out] digest Buffer receiving the 32-byte digest.
+             * @return SL_STATUS_OK on success, otherwise an error status.
+             */
+            virtual sl_status_t sha256_compute(std::span<const std::uint8_t> message, std::span<std::uint8_t, sha256_digest_size> digest) const = 0;
+
+            /**
+             * @brief Derive key material with HKDF-SHA256.
+             *
+             * @param ikm Input keying material; may be empty.
+             * @param salt Salt; may be empty.
+             * @param info Context string; may be empty.
+             * @param[out] output Buffer receiving the derived bytes. Its size is the output length.
+             * @return SL_STATUS_OK on success, otherwise an error status.
+             */
+            virtual sl_status_t hkdf_sha256(std::span<const std::uint8_t> ikm, std::span<const std::uint8_t> salt, std::span<const std::uint8_t> info, std::span<std::uint8_t> output) const = 0;
+
+            /**
+             * @brief Encrypt and authenticate a message using AES-256 GCM.
+             *
+             * The ciphertext includes the 16-byte authentication tag at the end.
+             *
+             * @param key 32-byte encryption key.
+             * @param iv 12-byte initialization vector.
+             * @param aad Additional authenticated data; may be empty.
+             * @param plaintext Plaintext bytes; may be empty.
+             * @param[out] ciphertext Output buffer of at least plaintext.size() + 16 bytes.
+             * @param[out] ciphertext_len Bytes written, including the appended tag, on success.
+             * @return SL_STATUS_OK on success, SL_STATUS_WOULD_OVERFLOW if the output is too small, otherwise an error status.
+             */
+            virtual sl_status_t
+              aes_256_gcm_encrypt(std::span<const std::uint8_t, aes_256_key_size> key, std::span<const std::uint8_t, aes_gcm_iv_size> iv, std::span<const std::uint8_t> aad, std::span<const std::uint8_t> plaintext, std::span<std::uint8_t> ciphertext, std::size_t &ciphertext_len) const
+              = 0;
+
+            /**
+             * @brief Parse an X25519 public key from PEM bytes.
+             *
+             * @param pem PEM-encoded public key, as read from a file. A trailing null byte is not required.
+             * @param[out] public_key Buffer receiving the 32-byte raw public key.
+             * @return SL_STATUS_OK on success, SL_STATUS_INVALID_TYPE if the key is not an X25519 public key, SL_STATUS_FAIL if the PEM cannot be parsed.
+             */
+            virtual sl_status_t x25519_public_key_from_pem(std::span<const std::uint8_t> pem, std::span<std::uint8_t, x25519_public_key_size> public_key) const = 0;
     };
 
     /**

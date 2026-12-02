@@ -1,23 +1,22 @@
-# OpenSSL libcrypto is already linked transitively by Paho-MQTT-C's TLS
-# variant; using it here adds no new runtime dependency.
-find_package(OpenSSL REQUIRED COMPONENTS Crypto)
-
 find_package(nlohmann_json REQUIRED)
 
-add_library(security
+add_library(network_keys_dump
   src/seal_x25519.cpp
-  src/security_keys_dump_writer.cpp
-  src/security_keys_dump_mqtt_api.cpp)
+  src/network_keys_dump_writer.cpp
+  src/network_keys_dump_mqtt_api.cpp
+  src/default_network_keys_dump.cpp)
 
 target_include_directories(
-  security
+  network_keys_dump
   PUBLIC  $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/include>
   PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/src>)
 
 target_link_libraries(
-  security
+  network_keys_dump
   PUBLIC  mqtt_api
-  PRIVATE OpenSSL::Crypto
+          crypto_api
+  PRIVATE crypto
+          common
           config
           log
           zwave_s2
@@ -30,3 +29,7 @@ target_link_libraries(
           zwave_controller
           fmt::fmt
           nlohmann_json::nlohmann_json)
+
+if(UNIT_TEST)
+  add_subdirectory(test)
+endif()
