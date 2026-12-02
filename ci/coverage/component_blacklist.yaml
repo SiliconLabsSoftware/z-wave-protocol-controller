@@ -10,7 +10,6 @@ blacklist:
   - components/command_classes/command_class_door_lock
   - components/command_classes/command_class_firmware_update_md
   - components/command_classes/command_class_inclusion_controller
-  - components/command_classes/command_class_indicator
   - components/command_classes/command_class_manufacturer_specific
   - components/command_classes/command_class_multi_channel
   - components/command_classes/command_class_multi_cmd
