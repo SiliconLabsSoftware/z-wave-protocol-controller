@@ -22,7 +22,6 @@ blacklist:
   - components/command_classes/command_class_switch_multilevel
   - components/command_classes/command_class_time
   - components/command_classes/command_class_transport_service
-  - components/command_classes/command_class_version
   - components/command_classes/command_class_wake_up
   - components/command_classes/command_class_zwave_cmd_class
   - components/command_classes/command_class_zwave_long_range
