@@ -58,17 +58,6 @@ typedef enum {
 } zwapi_library_type_t;
 ///@}
 
-/// @name zwave_lr_channel_t
-/// List of available Z-Wave Long Range Channels. Refer to
-/// zwapi_get_zwave_lr_channel() and zwapi_set_zwave_lr_channel
-///@{
-typedef enum {
-    ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED = 0x00,  ///< Z-Wave LR is not supported
-    ZWAVE_LONG_RANGE_CHANNEL_A             = 0x01,  ///< Z-Wave Long Range Channel A
-    ZWAVE_LONG_RANGE_CHANNEL_B             = 0x02   ///< Z-Wave Long Range Channel B
-} zwave_lr_channel_t;
-///@}
-
 #define ZWAPI_MAXIMUM_BITMASK_LENGTH (255 / 8)
 /// @name Flags used in FUNC_ID_SERIAL_API_GET_INIT_DATA functionality
 ///@{
@@ -478,27 +467,6 @@ zwapi_library_type_t zwapi_get_library_type();
  * aka ZW_GetProtocolVersion
  */
 sl_status_t zwapi_get_protocol_version(zwapi_protocol_version_information_t *protocol);
-
-/**
- * @brief Reads the currently configured Z-Wave Long Range Channel
- *
- * @returns zwave_lr_channel_t value for the configured Z-Wave Long Range channel.
- */
-zwave_lr_channel_t zwapi_get_zwave_lr_channel();
-
-/**
- * @brief Sets the desired Z-Wave Long Range Channel configuration
- *
- * @param new_channel value of the desired Z-Wave Long Range channel.
- * @returns sl_status_t indicating the outcome of the command.
- * SL_STATUS_OK if the command was delivered to the Z-Wave API
- * (but it does guarantee that the channel setting was accepted)
- * SL_STATUS_NOT_SUPPORTED if the Z-Wave API command is not supported.
- *
- * @note @ref zwapi_get_zwave_lr_channel should be called subsequently to verify
- * if the channel configuration was accepted
- */
-sl_status_t zwapi_set_zwave_lr_channel(zwave_lr_channel_t new_channel);
 
 /**
  * @brief Checks if we are waiting for a Z-Wave API started message

@@ -31,6 +31,7 @@
 #include "zpc_version.h"
 #include "ZW_classcmd.h"
 #include "zwave_rf_region_config.h"
+#include "zwave_lr_channel_config.h"
 
 #define LOG_TAG "zpc_config"
 
@@ -59,6 +60,7 @@ static char zpc_rf_region_config_description[512];
 #define ZPC_IP_ADDRESS                    "zpc.ip_address"
 #define ZPC_IP_PORT                       "zpc.ip_port"
 #define ZPC_RF_REGION                     "zpc.rf_region"
+#define ZPC_LR_CHANNEL                    "zpc.lr_channel"
 #define ZPC_MANUFACTURER_ID               "zpc.manufacturer_id"
 #define ZPC_PRODUCT_TYPE                  "zpc.product_type"
 #define ZPC_PRODUCT_ID                    "zpc.product_id"
@@ -102,6 +104,10 @@ int zpc_config_init()
         status |= CONFIG_STATUS_ERROR;
     }
     status |= config_add_string(ZPC_RF_REGION, zpc_rf_region_config_description, zwave_rf_region_config_default_name());
+    status |= config_add_string(ZPC_LR_CHANNEL,
+                                "Z-Wave Long Range channel: A, B or auto (case-insensitive). Applied only in "
+                                "a Long Range RF region. Empty leaves the Z-Wave module setting unchanged.",
+                                "");
     status |= config_add_int(ZPC_MANUFACTURER_ID, "Manufacturer ID (16 bit Decimal)", DEFAULT_MANUFACTURER_ID);
     status |= config_add_int(ZPC_PRODUCT_TYPE, "Product Type (16 bit Decimal)", DEFAULT_PRODUCT_TYPE);
     status |= config_add_int(ZPC_PRODUCT_ID, "Product ID (16 bit Decimal)", DEFAULT_PRODUCT_ID);
@@ -281,6 +287,14 @@ sl_status_t zpc_config_fixt_setup()
                 valid_list[0] = '\0';
             }
             sl_log_error(LOG_TAG, "Invalid zpc.rf_region '%s'. Valid values: %s", config.zwave_rf_region, valid_list);
+            status |= CONFIG_STATUS_ERROR;
+        }
+    }
+    status |= config_get_as_string(ZPC_LR_CHANNEL, &config.zwave_lr_channel);
+    {
+        zwave_lr_channel_t lr_channel;
+        if (config.zwave_lr_channel[0] != '\0' && zwave_lr_channel_config_from_string(config.zwave_lr_channel, &lr_channel) != SL_STATUS_OK) {
+            sl_log_error(LOG_TAG, "Invalid zpc.lr_channel '%s'. Valid values: A, B, auto", config.zwave_lr_channel);
             status |= CONFIG_STATUS_ERROR;
         }
     }

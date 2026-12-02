@@ -25,6 +25,9 @@ mqtt:
 zpc:
   # Z-Wave RF region setting (see zpc --help for valid values). Invalid values cause ZPC to exit at startup.
   rf_region: 'EU'
+  # Z-Wave Long Range channel: 'A', 'B' or 'auto' (case-insensitive). Applied only in a Long Range RF region.
+  # Empty leaves the Z-Wave module setting unchanged. The module rejects setting A or B if it is already active.
+  lr_channel: ''
   # Device-specific ID (hex string, even number of hex digits). Used to uniquely identify this ZPC instance
   device_id: ''
   # Device type identifiers used in ZPC Node Information Frames

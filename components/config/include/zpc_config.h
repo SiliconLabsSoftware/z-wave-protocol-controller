@@ -77,6 +77,8 @@ typedef struct {
         const char *connection_log_file;
         /// Z-Wave RF region config string (see zwave_rf_region_config.h for valid names).
         const char *zwave_rf_region;
+        /// Z-Wave Long Range channel config string: "A", "B", "auto", or empty to leave the module unchanged.
+        const char *zwave_lr_channel;
         /// Transmit power for the Z-Wave module. Refer to \ref zwave_rx_init
         int zwave_normal_tx_power_dbm;
         /// Measured 0dBm output power for the Z-Wave module.

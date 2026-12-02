@@ -539,20 +539,3 @@ zwapi_callbacks_t *zwave_api_get_callbacks()
 {
     return callbacks;
 }
-
-zwave_lr_channel_t zwapi_get_zwave_lr_channel()
-{
-    uint8_t response_buffer[FRAME_LENGTH_MAX] = {0};
-    uint8_t response_length                   = 0;
-    sl_status_t command_status                = zwapi_session_send_frame_with_response(FUNC_ID_GET_LR_CHANNEL, NULL, 0, response_buffer, &response_length);
-    if (command_status == SL_STATUS_OK && response_length > IDX_DATA) {
-        return response_buffer[IDX_DATA];
-    }
-    return ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED;
-}
-
-sl_status_t zwapi_set_zwave_lr_channel(zwave_lr_channel_t new_channel)
-{
-    uint8_t request_buffer[] = {new_channel};
-    return zwapi_send_command(FUNC_ID_SET_LR_CHANNEL, request_buffer, sizeof(request_buffer));
-}

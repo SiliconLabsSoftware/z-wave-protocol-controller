@@ -37,6 +37,11 @@ Node IDs in reports are JSON numbers in decimal. For command payloads, each oper
     - [`NETWORK_NLS_ENABLE_REPORT`](#network_nls_enable_report)
     - [`NETWORK_NLS_STATE`](#network_nls_state)
     - [`NETWORK_NLS_STATE_REPORT`](#network_nls_state_report)
+- [Z-Wave Long Range Channel](#z-wave-long-range-channel)
+    - [`NETWORK_LR_CHANNEL_SET`](#network_lr_channel_set)
+    - [`NETWORK_LR_CHANNEL_SET_REPORT`](#network_lr_channel_set_report)
+    - [`NETWORK_LR_CHANNEL_GET`](#network_lr_channel_get)
+    - [`NETWORK_LR_CHANNEL_GET_REPORT`](#network_lr_channel_get_report)
 
 ## Inclusion
 
@@ -664,3 +669,108 @@ zpc/<home_id>/Network/NLS/State/Report
   "status": "ok"
 }
 ```
+
+## Z-Wave Long Range Channel
+
+These commands configure and read the Z-Wave Long Range channel of the Z-Wave module (Set and Get Z-Wave Long Range Channel Serial API commands). They apply only in a Long Range RF region. The channel can also be applied at startup with `zpc.lr_channel`; a channel set over MQTT is applied after the startup configuration, so `zpc.lr_channel` is applied again at the next ZPC start.
+
+Failure `reason` values for both reports:
+
+| `reason` | Meaning |
+|----------|---------|
+| `not_supported` | The Z-Wave module does not support the command, or the RF region is not a Long Range region. |
+| `invalid_payload` | `lr_channel` is missing, or is not `A`, `B` or `auto`. Set only. |
+| `operation_failed` | The Z-Wave module rejected the command or did not answer properly. |
+
+### NETWORK_LR_CHANNEL_SET
+
+**Command:**
+```sh
+zpc/<home_id>/Network/LR/Channel/Set
+```
+
+**Payload:**
+```json
+{
+  "lr_channel": "A"
+}
+```
+
+`lr_channel` is `A`, `B` or `auto` (case-insensitive). `auto` lets the Z-Wave algorithm select the channel. The Set does not read the channel back; use [`NETWORK_LR_CHANNEL_GET`](#network_lr_channel_get) to read it.
+
+The Z-Wave module rejects the command (`operation_failed`) when `A` or `B` is requested and is already the active channel. When automatic channel selection was active and the requested channel is the one it had selected, the module applies the change but still reports a rejection.
+
+### NETWORK_LR_CHANNEL_SET_REPORT
+
+**Report (published by ZPC):**
+```sh
+zpc/<home_id>/Network/LR/Channel/Set/Report
+```
+
+**Payload (success):**
+```json
+{
+  "lr_channel": "A",
+  "status": "success"
+}
+```
+
+**Payload (failure):**
+```json
+{
+  "lr_channel": "A",
+  "status": "fail",
+  "reason": "operation_failed"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `lr_channel` | string | The requested channel. Omitted when `reason` is `invalid_payload`. |
+| `status` | string | `"success"` or `"fail"`. |
+| `reason` | string | Present on failure. See the table above. |
+
+### NETWORK_LR_CHANNEL_GET
+
+**Command:**
+```sh
+zpc/<home_id>/Network/LR/Channel/Get
+```
+
+**Payload:**
+```json
+{ }
+```
+
+### NETWORK_LR_CHANNEL_GET_REPORT
+
+**Report (published by ZPC):**
+```sh
+zpc/<home_id>/Network/LR/Channel/Get/Report
+```
+
+**Payload (success):**
+```json
+{
+  "lr_channel": "B",
+  "auto_channel_selection_support": true,
+  "auto_channel_selection_active": false,
+  "status": "success"
+}
+```
+
+**Payload (failure):**
+```json
+{
+  "status": "fail",
+  "reason": "not_supported"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `lr_channel` | string | The channel in use: `"A"` or `"B"`. Present on success. |
+| `auto_channel_selection_support` | boolean | Whether the Z-Wave module supports automatic channel selection. Present on success. |
+| `auto_channel_selection_active` | boolean | Whether automatic channel selection is active. Present on success. |
+| `status` | string | `"success"` or `"fail"`. |
+| `reason` | string | Present on failure. See the table above. |

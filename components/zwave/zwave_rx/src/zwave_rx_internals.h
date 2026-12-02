@@ -30,6 +30,7 @@
 #include "zwave_controller_connection_info.h"
 #include "sl_status.h"
 #include "zwapi_init.h"
+#include "zwave_lr_channel_config.h"
 
 // Helper macro to return if the index exceeds the array length
 #define ZWAVE_RX_VERIFY_OVERFLOW(current_index, array_length) \
@@ -79,9 +80,14 @@ extern "C" {
  * The region/frequency for the radio.
  * @note On a protocols prior to 7.xx the rf region is ignored.
  *
+ * @param lr_channel
+ * The Z-Wave Long Range channel to apply, only in a Long Range RF region.
+ * ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED leaves the module setting unchanged.
+ * A failure to apply it is logged and does not fail the initialization.
+ *
  * @returns SL_STATUS_SUCCESS if the initializations was successful.
  */
-sl_status_t zwave_rx_init(const zwapi_connection_params_t *connection_params, int *connection_fd, int16_t normal_tx_power_dbm, int16_t measured_0dBm_power, int16_t max_lr_tx_power_dbm, zwave_controller_region_t region);
+sl_status_t zwave_rx_init(const zwapi_connection_params_t *connection_params, int *connection_fd, int16_t normal_tx_power_dbm, int16_t measured_0dBm_power, int16_t max_lr_tx_power_dbm, zwave_controller_region_t region, zwave_lr_channel_t lr_channel);
 
 /**
  * @brief Shutdown the module.
