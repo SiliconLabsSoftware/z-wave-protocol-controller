@@ -23,36 +23,35 @@ using namespace zwave_command_class::command_class_thermostat_setpoint_types;
 
 namespace
 {
-    constexpr uint8_t THERMOSTAT_SETPOINT_CC_ID                        = 0x43;
-    constexpr uint8_t THERMOSTAT_SETPOINT_SET_ID                       = 0x01;
-    constexpr uint8_t THERMOSTAT_SETPOINT_GET_ID                       = 0x02;
-    constexpr uint8_t THERMOSTAT_SETPOINT_SUPPORTED_GET_ID             = 0x04;
-    constexpr uint8_t THERMOSTAT_SETPOINT_CAPABILITIES_GET_ID          = 0x09;
-    constexpr uint8_t SETPOINT_TYPE_HEATING                            = 0x01;
-    constexpr uint8_t SETPOINT_TYPE_COOLING                            = 0x02;
-    constexpr uint8_t SUPPORTED_HEATING_AND_COOLING_MASK               = 0x06;
-    constexpr uint8_t SUPPORTED_HEATING_ONLY_MASK                      = 0x02;
-    constexpr uint8_t THERMOSTAT_MODE_HEAT_VALUE                       = 0x01;
-    constexpr uint8_t SETPOINT_SIZE_TWO_BYTES                          = 2;
-    constexpr uint8_t SETPOINT_SCALE_CELSIUS                           = 0;
-    constexpr uint8_t SETPOINT_SCALE_FAHRENHEIT                        = 1;
-    constexpr uint8_t SETPOINT_PRECISION_ONE_DECIMAL                   = 1;
-    constexpr uint8_t SETPOINT_SIZE_INVALID                            = 3;
-    constexpr uint8_t SETPOINT_SCALE_INVALID                           = 2;
-    constexpr uint8_t SETPOINT_LEVEL_HEATING                           = SETPOINT_TYPE_HEATING;
-    constexpr uint8_t SETPOINT_LEVEL2_TWO_BYTES_ONE_DECIMAL            = 0x22;
-    constexpr uint8_t SETPOINT_LEVEL2_TWO_BYTES_ONE_DECIMAL_FAHRENHEIT = 0x2A;
-    constexpr uint8_t VERSION_1                                        = 1;
-    constexpr uint8_t VERSION_2                                        = 2;
-    constexpr uint8_t VERSION_3                                        = 3;
-    constexpr size_t FRAME_CAPACITY                                    = 12;
-    constexpr uint16_t ONE_BYTE_SET_FRAME_LENGTH                       = 5;
-    constexpr uint16_t FOUR_BYTE_SET_FRAME_LENGTH                      = 8;
-    constexpr size_t FIRST_SETPOINT_VALUE_OFFSET                       = 4;
-    constexpr uint8_t TEST_HOME_ID[]                                   = {0x12, 0x34, 0x56, 0x78};
-    constexpr uint16_t TEST_NODE_ID                                    = 2;
-    constexpr uint8_t TEST_ENDPOINT_ID                                 = 0;
-    constexpr std::array<uint8_t, 2> HEATING_SETPOINT_VALUE_25_C       = {0x00, 0xFA};
+    constexpr uint8_t THERMOSTAT_SETPOINT_CC_ID                  = 0x43;
+    constexpr uint8_t THERMOSTAT_SETPOINT_SET_ID                 = 0x01;
+    constexpr uint8_t THERMOSTAT_SETPOINT_GET_ID                 = 0x02;
+    constexpr uint8_t THERMOSTAT_SETPOINT_SUPPORTED_GET_ID       = 0x04;
+    constexpr uint8_t THERMOSTAT_SETPOINT_CAPABILITIES_GET_ID    = 0x09;
+    constexpr uint8_t SETPOINT_TYPE_HEATING                      = 0x01;
+    constexpr uint8_t SETPOINT_TYPE_COOLING                      = 0x02;
+    constexpr uint8_t SUPPORTED_HEATING_AND_COOLING_MASK         = 0x06;
+    constexpr uint8_t SUPPORTED_HEATING_ONLY_MASK                = 0x02;
+    constexpr uint8_t THERMOSTAT_MODE_HEAT_VALUE                 = 0x01;
+    constexpr uint8_t SETPOINT_SIZE_TWO_BYTES                    = 2;
+    constexpr uint8_t SETPOINT_SCALE_CELSIUS                     = 0;
+    constexpr uint8_t SETPOINT_SCALE_FAHRENHEIT                  = 1;
+    constexpr uint8_t SETPOINT_PRECISION_ONE_DECIMAL             = 1;
+    constexpr uint8_t SETPOINT_SIZE_INVALID                      = 3;
+    constexpr uint8_t SETPOINT_SCALE_INVALID                     = 2;
+    constexpr uint8_t SETPOINT_LEVEL_HEATING                     = SETPOINT_TYPE_HEATING;
+    constexpr uint8_t SETPOINT_LEVEL2_TWO_BYTES_ONE_DECIMAL      = 0x22;
+    constexpr uint8_t VERSION_1                                  = 1;
+    constexpr uint8_t VERSION_2                                  = 2;
+    constexpr uint8_t VERSION_3                                  = 3;
+    constexpr size_t FRAME_CAPACITY                              = 12;
+    constexpr uint16_t ONE_BYTE_SET_FRAME_LENGTH                 = 5;
+    constexpr uint16_t FOUR_BYTE_SET_FRAME_LENGTH                = 8;
+    constexpr size_t FIRST_SETPOINT_VALUE_OFFSET                 = 4;
+    constexpr uint8_t TEST_HOME_ID[]                             = {0x12, 0x34, 0x56, 0x78};
+    constexpr uint16_t TEST_NODE_ID                              = 2;
+    constexpr uint8_t TEST_ENDPOINT_ID                           = 0;
+    constexpr std::array<uint8_t, 2> HEATING_SETPOINT_VALUE_25_C = {0x00, 0xFA};
 }  // namespace
 
 extern "C" void zwave_network_management_publish_remove_failed_report(zwave_node_id_t, const char *) {}
@@ -894,13 +893,13 @@ TEST_F(ThermostatSetpointTest, SetV3RejectsValueBelowReportedMinimum)
 }
 
 // CC:0043.03.03.11.001 — Spec 2026B §2.2.112, Setpoint Set v3 range and scale handling.
-// Confirms incomplete capability data skips local range validation, and a known report scale is used for encoding.
+// Confirms incomplete capability data skips local range validation, and the requested scale is used for encoding.
 TEST_F(ThermostatSetpointTest, SetV3HandlesIncompleteCapabilitiesAndReportedScale)
 {
     set_version(VERSION_3);
     auto &core = static_cast<command_class_thermostat_setpoint_core &>(component());
 
-    // Store Heating's reported Fahrenheit scale; Set must use this known scale when assembling its Properties2 byte.
+    // Store Heating's reported Fahrenheit scale; it must not override the requested Celsius scale.
     ASSERT_EQ(SL_STATUS_OK, core.on_thermostat_setpoint_report_received_store(endpoint, {{"setpoint_type", SETPOINT_TYPE_HEATING}, {"scale", SETPOINT_SCALE_FAHRENHEIT}}));
 
     auto make_group = [&]() {
@@ -921,7 +920,7 @@ TEST_F(ThermostatSetpointTest, SetV3HandlesIncompleteCapabilitiesAndReportedScal
     generator.initialize_frame(THERMOSTAT_SETPOINT_SET_ID, data, &length);
     command_class_thermostat_setpoint_core::set_requested_args without_capabilities_args {without_capabilities, &generator};
     ASSERT_EQ(SL_STATUS_OK, component().on_thermostat_setpoint_set_requested(without_capabilities_args, data, &length));
-    EXPECT_EQ(SETPOINT_LEVEL2_TWO_BYTES_ONE_DECIMAL_FAHRENHEIT, data[3]);  // Properties2 encodes two-byte Size, Fahrenheit Scale, and one decimal place.
+    EXPECT_EQ(SETPOINT_LEVEL2_TWO_BYTES_ONE_DECIMAL, data[3]);  // Properties2 preserves the requested Celsius scale.
 
     // Capabilities without precision data are incomplete for decimal comparison; preserve device-side range validation.
     auto capabilities_report = endpoint.add_node(static_cast<attribute_store_type_t>(thermostat_setpoint_capabilities_report_group_attributes_t::THERMOSTAT_SETPOINT_CAPABILITIES_REPORT_GROUP));
