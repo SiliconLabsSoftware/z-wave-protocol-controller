@@ -37,7 +37,7 @@ Add/remove nodes, accept DSK, grant keys, list devices, factory reset, and Netwo
 | `zpc/<home_id>/Network/Node/Remove` | Start exclusion |
 | `zpc/<home_id>/Network/Node/Remove/Report` | Node removed report (also fired on successful Remove Failed) |
 | `zpc/<home_id>/Network/Node/Remove/Abort` | Abort ongoing exclusion |
-| `zpc/<home_id>/Network/Node/RemoveFailed` | Remove a node believed to be failed (controller NOP-probes first) |
+| `zpc/<home_id>/Network/Node/RemoveFailed` | Remove a failed node (NOP-probes first). An NL node that Network Monitor has not marked offline is rejected with `node_not_offline` and is not probed. |
 | `zpc/<home_id>/Network/Node/RemoveFailed/Report` | Remove Failed result (`ok` / `fail` with `reason`) |
 | `zpc/<home_id>/Network/DSK/Accept` | Accept DSK during S2 inclusion |
 | `zpc/<home_id>/Network/RequestedKeys/Report` | Keys requested (published by ZPC) |

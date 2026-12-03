@@ -821,6 +821,30 @@ namespace zwave_command_class
             return;
         }
 
+        if (zwave_get_operating_mode(node_id) == OPERATING_MODE_NL) {
+            attribute_store_node_t node_id_node = attribute_store_network_helper_get_zwave_node_id_node(node_id);
+            attribute_store_node_t status_node  = ATTRIBUTE_STORE_INVALID_NODE;
+            if (node_id_node != ATTRIBUTE_STORE_INVALID_NODE) {
+                attribute_store_node_t group_node = attribute_store_get_node_child_by_type(node_id_node, static_cast<attribute_store_type_t>(network_monitor::network_monitor_attributes_t::NETWORK_MONITOR_GROUP), 0);
+                if (group_node != ATTRIBUTE_STORE_INVALID_NODE) {
+                    status_node = attribute_store_get_node_child_by_type(group_node, static_cast<attribute_store_type_t>(network_monitor::network_monitor_attributes_t::network_status), 0);
+                }
+            }
+            NetworkMonitorNetworkStatus network_status = NETWORK_MONITOR_NETWORK_STATUS_UNAVAILABLE;
+            if (status_node != ATTRIBUTE_STORE_INVALID_NODE) {
+                attribute_store_get_reported(status_node, &network_status, sizeof(network_status));
+            }
+            if (network_status != NETWORK_MONITOR_NETWORK_STATUS_OFFLINE) {
+                sl_log_info(LOG_TAG.data(), "Remove Failed Node: NL NodeID %d is not offline", node_id);
+                nlohmann::json report;
+                report["node_id"] = node_id;
+                report["status"]  = "fail";
+                report["reason"]  = "node_not_offline";
+                publish_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, report.dump(), false);
+                return;
+            }
+        }
+
         sl_status_t status = zwave_network_management_remove_failed(node_id);
         if (status != SL_STATUS_OK) {
             sl_log_error(LOG_TAG.data(), "Failed to start remove failed node: %d", status);
