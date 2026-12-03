@@ -246,7 +246,7 @@ zpc/<home_id>/Network/Node/RemoveFailed
 }
 ```
 
-Removes a failing (non-responsive) node from the network. Use this when a node cannot be excluded normally because it is unreachable or non-functional. The Z-Wave controller first sends a NOP to verify the node is truly unreachable, then marks it as failed and removes it from the routing tables. A non-listening node is accepted only when Network Monitor has marked it offline; otherwise the command is rejected and no NOP is sent.
+Removes a failing (non-responsive) node from the network. Use this when a node cannot be excluded normally because it is unreachable or non-functional. ZPC first sends a NOP. A failed NOP is what puts the NodeID on the controller failed-node list; ZW_RemoveFailedNode will not start for a NodeID that is not on that list. A non-listening node is accepted only when Network Monitor has marked it offline, so a sleeping NL node is not probed.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -254,9 +254,9 @@ Removes a failing (non-responsive) node from the network. Use this when a node c
 
 **Behavior:**
 
-- If the node ID is **not in the network**: ZPC does not send a NOP. It publishes `{"node_id": <id>, "status": "fail", "reason": "operation_failed"}` on `zpc/<home_id>/Network/Node/RemoveFailed/Report`.
+- If the node ID is **0 or not in the network**: ZPC does not send a NOP. It publishes `{"node_id": <id>, "status": "fail", "reason": "operation_failed"}` on `zpc/<home_id>/Network/Node/RemoveFailed/Report`.
 - If the node is **non-listening** and Network Monitor has not marked it `offline`: ZPC does not send a NOP and does not remove the node. It publishes `{"node_id": <id>, "status": "fail", "reason": "node_not_offline"}`. A sleeping NL node stays in the network until it misses its wake-up interval and Network Monitor reports it offline.
-- If the node is **not reachable** (NOP fails): the controller proceeds with the removal and reports `{"status": "ok", "reason": "operation_successful"}` on `zpc/<home_id>/Network/Node/RemoveFailed/Report`. A `zpc/<home_id>/Network/Node/Remove/Report` is also published with the node's DSK, just like a normal exclusion. This includes a non-listening node that Network Monitor has already marked offline.
+- If a non-listening node **is offline**, or the node is always-listening or frequently-listening and **not reachable** (NOP fails): the controller proceeds with the removal and reports `{"status": "ok", "reason": "operation_successful"}` on `zpc/<home_id>/Network/Node/RemoveFailed/Report`. A `zpc/<home_id>/Network/Node/Remove/Report` is also published with the node's DSK, just like a normal exclusion.
 - If the node is **reachable** (NOP succeeds): the node is not considered failed, so the controller does not remove it and reports `{"status": "fail", "reason": "node_online"}` on `zpc/<home_id>/Network/Node/RemoveFailed/Report`. Use the normal exclusion flow (`zpc/<home_id>/Network/Node/Remove`) instead. `node_online` means the node answered the NOP.
 
 ### NETWORK_NODE_REMOVE_FAILED_REPORT

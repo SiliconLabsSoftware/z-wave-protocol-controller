@@ -1213,10 +1213,27 @@ void zwave_component::network_monitor_handler::on_nl_node_offline_timeout(attrib
 
     zwave_node_id_t node_id = 0;
     attribute_store_get_reported(node_id_node, &node_id, sizeof(node_id));
+    const NetworkMonitorNetworkStatus status_before = attribute_store_network_helper_get_network_status(node_id_node);
     sl_log_debug(LOG_TAG, "NL NodeID %d missed wake-up period, marking as offline", node_id);
 
     zwave_component::network_monitor_handler::mark_node_as_offline(node_id_node);
     attribute_resolver_pause_node_resolution(node_id_node);
+
+    // A missed wake during interview is recorded as non-functional so a later
+    // Wake Up Notification can re-interview. Arm the same period again; the
+    // next miss is stored as offline.
+    if (status_before != NETWORK_MONITOR_NETWORK_STATUS_ONLINE_INTERVIEWING) {
+        return;
+    }
+    component_connector connector;
+    wake_up_interval_requested_payload_t request;
+    request.device_endpoint_node            = attribute(node_id_node);
+    auto future                             = connector.fire_event_async<wake_up_interval_requested_payload_t, uint32_t>(static_cast<uint32_t>(command_class_wake_up_events_t::COMMAND_CLASS_WAKE_UP_INTERVAL_REQUESTED), request);
+    auto [status, wake_up_interval_seconds] = future.get();
+    if (status == SL_STATUS_OK && wake_up_interval_seconds > 0) {
+        sl_log_debug(LOG_TAG, "NL NodeID %d interview missed a wake-up, scheduling another offline period", node_id);
+        start_or_restart_nl_offline_timer(node_id_node, wake_up_interval_seconds);
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////

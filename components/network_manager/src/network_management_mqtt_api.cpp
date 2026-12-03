@@ -818,6 +818,11 @@ namespace zwave_command_class
         }
         if (node_id == 0) {
             sl_log_error(LOG_TAG.data(), "Remove Failed Node: node_id must be non-zero");
+            nlohmann::json report;
+            report["node_id"] = node_id;
+            report["status"]  = "fail";
+            report["reason"]  = REMOVE_FAILED_STATUS_OPERATION_FAILED;
+            publish_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, report.dump(), false);
             return;
         }
 
@@ -844,7 +849,6 @@ namespace zwave_command_class
                 return;
             }
         }
-
         sl_status_t status = zwave_network_management_remove_failed(node_id);
         if (status != SL_STATUS_OK) {
             sl_log_error(LOG_TAG.data(), "Failed to start remove failed node: %d", status);
