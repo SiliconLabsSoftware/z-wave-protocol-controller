@@ -102,7 +102,7 @@ extern network_mgmt_state_t nms;
 
 typedef struct smartstart_event_data {
         zwave_dsk_t dsk;
-        zwave_keyset_t granted_keys;
+        zwave_keyset_t user_requested_keys;
         zwave_protocol_t preferred_inclusion;
 } smartstart_event_data_t;
 

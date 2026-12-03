@@ -26,8 +26,11 @@ bool find_dsk_obfuscated_bytes_from_smart_start_list(zwave_dsk_t dsk, uint8_t ob
 
 #ifdef __cplusplus
 
+#include "zwave_keyset_definitions.h"
+
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -43,8 +46,9 @@ namespace smartstart
         public:
             std::string dsk;
             std::vector<std::string> preferred_protocols;
+            std::optional<zwave_keyset_t> user_requested_keys;
             Entry() = default;
-            Entry(const std::string &dsk) : dsk {dsk}, preferred_protocols {} {}
+            Entry(const std::string &dsk) : dsk {dsk}, preferred_protocols {}, user_requested_keys {} {}
     };
 
     class Management

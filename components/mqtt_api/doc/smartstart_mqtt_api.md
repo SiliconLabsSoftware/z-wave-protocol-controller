@@ -24,7 +24,11 @@ This message **replaces ZPC's entire SmartStart provisioning list** with the ent
 
 **Payload:**
 
-The client publishes the SmartStart provisioning list as JSON. The payload contains a `value` array of provisioning entries. Each entry includes the device DSK and optional fields such as `PreferredProtocols` (e.g. `"Z-Wave"` or `"Z-Wave Long Range"`). Every entry in the list is eligible for automatic inclusion; to keep a DSK from being included, leave it out of the list (or remove it via [`Remove`](#network_smartstart_remove) / [`Clear`](#network_smartstart_clear)).
+The client publishes the SmartStart provisioning list as JSON. The payload contains a `value` array of provisioning entries. Each entry includes the device DSK and optional fields such as `PreferredProtocols` (e.g. `"Z-Wave"` or `"Z-Wave Long Range"`) and `UserRequestedKeys`. Every entry in the list is eligible for automatic inclusion; to keep a DSK from being included, leave it out of the list (or remove it via [`Remove`](#network_smartstart_remove) / [`Clear`](#network_smartstart_clear)).
+
+`UserRequestedKeys` is an integer bitmask of the security keys to grant (`zwave_keyset_definitions.h`: `0x80` S0, `0x01` S2 Unauthenticated, `0x02` S2 Authenticated, `0x04` S2 Access). Combine classes by adding them (for example `3` is S2 Unauthenticated and S2 Authenticated). The value must be an integer from 0 to 255; any other type or range rejects the whole payload. Omit the field, set it to `null`, or set it to `255`, to grant every key the node requests without a warning. `0` grants no keys. Long Range nodes request and are granted S2 Authenticated and S2 Access with the same `0x02` and `0x04` bits, and ZPC applies the Long Range keys internally; Long Range nodes cannot use S0 or S2 Unauthenticated.
+
+During inclusion ZPC grants the keys that are both selected and requested by the node. A selected bit the node does not request is not granted, and ZPC logs a warning with the bitmask of those keys, for example `0x40`. Inclusion continues with the remaining keys. On Z-Wave the node joins with no keys when none remain. On Z-Wave Long Range a node must be granted at least one key, so ZPC logs a warning, the inclusion fails, and the entry stays in the list so the node is retried on its next Prime. Keys the node requests but the entry did not select are not granted and do not produce a warning.
 
 ### Protocol selection and the first Prime
 
@@ -38,13 +42,14 @@ When an entry allows more than one protocol, ZPC may need to discover which prot
       "DSK": "06743-56104-10648-10659-64918-00784-01021-46920",
       "PreferredProtocols": [
         "Z-Wave"
-      ]
+      ],
+      "UserRequestedKeys": 3
     }
   ]
 }
 ```
 
-When ZPC receives a message on this topic, it rebuilds its SmartStart provisioning list from the payload. Nodes that appear in the list and are powered in range are then included automatically without any further user interaction: ZPC grants all keys requested by the node and verifies the DSK against the provisioning entry internally. The `Network/RequestedKeys/Report`, `Network/GrantKeys`, `Network/RequestedDSK/Report`, and `Network/DSK/Accept` topics are **not** used during SmartStart inclusion, they apply only to standard inclusion via [`Network/Node/Add`](../../network_manager/doc/network_management_mqtt_api.md#network_node_add).
+When ZPC receives a message on this topic, it rebuilds its SmartStart provisioning list from the payload. Nodes that appear in the list and are powered in range are then included automatically without any further user interaction: ZPC grants the entry's `UserRequestedKeys` that the node also requests (or every requested key when `UserRequestedKeys` is omitted) and verifies the DSK against the provisioning entry internally. The `Network/RequestedKeys/Report`, `Network/GrantKeys`, `Network/RequestedDSK/Report`, and `Network/DSK/Accept` topics are **not** used during SmartStart inclusion, they apply only to standard inclusion via [`Network/Node/Add`](../../network_manager/doc/network_management_mqtt_api.md#network_node_add).
 
 ## NETWORK_SMARTSTART_ADD
 
@@ -90,7 +95,7 @@ This message **removes the entries** identified by the DSKs in the payload from 
 
 **Payload:**
 
-The payload uses the same shape as [`Network/SmartStart/Update`](#network_smartstart_update): a `value` array of entry objects. Only the `DSK` field of each entry is read; any other fields (e.g. `PreferredProtocols`, …) are tolerated and ignored. This lets clients pass entries copied from [`Network/SmartStart/List/Report`](#network_smartstart_list) straight back into `Remove` without re-shaping them.
+The payload uses the same shape as [`Network/SmartStart/Update`](#network_smartstart_update): a `value` array of entry objects. Only the `DSK` field of each entry is read; any other fields (e.g. `PreferredProtocols`, `UserRequestedKeys`, …) are tolerated and ignored. This lets clients pass entries copied from [`Network/SmartStart/List/Report`](#network_smartstart_list) straight back into `Remove` without re-shaping them.
 
 **Example (removing two DSKs):**
 ```json
@@ -153,11 +158,14 @@ The report mirrors the shape used by [`Network/SmartStart/Update`](#network_smar
       "DSK": "06743-56104-10648-10659-64918-00784-01021-46920",
       "PreferredProtocols": [
         "Z-Wave"
-      ]
+      ],
+      "UserRequestedKeys": 3
     }
   ]
 }
 ```
+
+`UserRequestedKeys` is present in the report only when the entry was stored with that field. An entry that omitted it is reported without `UserRequestedKeys`, so publishing the report back to [`Update`](#network_smartstart_update) still grants every key the node requests.
 
 > **Notes:**
 >
@@ -178,4 +186,4 @@ The SmartStart list tracks **pending** entries — DSKs that ZPC is still active
 ## Related topics
 
 - **Inclusion flow:** See [Inclusion flow](../../../docs/sequences/inclusion_flow.md) for the full sequence from add request to interviewed node.
-- **S2 during SmartStart inclusion:** SmartStart inclusion does not involve user interaction in the bootstrapping process. ZPC grants every key the node requests and verifies the DSK against the provisioning entry on its own. The `Network/RequestedKeys/Report`, `Network/GrantKeys`, `Network/RequestedDSK/Report`, and `Network/DSK/Accept` topics — documented in [Network Management MQTT API](../../network_manager/doc/network_management_mqtt_api.md) — are used only during standard inclusion started via [`Network/Node/Add`](../../network_manager/doc/network_management_mqtt_api.md#network_node_add).
+- **S2 during SmartStart inclusion:** SmartStart inclusion does not use `Network/GrantKeys`. ZPC grants the entry's `UserRequestedKeys` that the node also requests, or every requested key when that field was omitted, and verifies the DSK against the provisioning entry on its own. The `Network/RequestedKeys/Report`, `Network/GrantKeys`, `Network/RequestedDSK/Report`, and `Network/DSK/Accept` topics — documented in [Network Management MQTT API](../../network_manager/doc/network_management_mqtt_api.md) — are used only during standard inclusion started via [`Network/Node/Add`](../../network_manager/doc/network_management_mqtt_api.md#network_node_add).
