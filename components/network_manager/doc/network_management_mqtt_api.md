@@ -344,7 +344,7 @@ zpc/<home_id>/Network/DSK/Accept
 }
 ```
 
-During a standard S2 inclusion (started via [`Network/Node/Add`](#network_node_add)), when the node reports its DSK and user verification is needed, ZPC publishes to `zpc/<home_id>/Network/RequestedDSK/Report`. The client should respond by publishing to this topic with the accepted DSK. SmartStart inclusion does not use this topic — DSK verification is handled internally by ZPC against the provisioning entry.
+During a standard S2 inclusion (started via [`Network/Node/Add`](#network_node_add)), when the node reports its DSK and user verification is needed, ZPC publishes to `zpc/<home_id>/Network/RequestedDSK/Report`. The client should respond by publishing to this topic with the accepted DSK. SmartStart inclusion does not use this topic — DSK verification is handled internally by ZPC against the provisioning entry. ZPC rejects `Network/GrantKeys` and `Network/DSK/Accept` during SmartStart inclusion.
 
 ### NETWORK_REQUESTED_KEYS_REPORT
 
@@ -361,7 +361,7 @@ zpc/<home_id>/Network/RequestedKeys/Report
 }
 ```
 
-Published during a standard S2 inclusion (started via [`Network/Node/Add`](#network_node_add)) when the node requests security keys. The client should respond by publishing to `zpc/<home_id>/Network/GrantKeys` with the desired keys (see [NETWORK_GRANT_KEYS](#network_grant_keys)). This topic is **not** published during SmartStart inclusion — ZPC grants all requested keys internally.
+Published during a standard S2 inclusion (started via [`Network/Node/Add`](#network_node_add)) when the node requests security keys. The client should respond by publishing to `zpc/<home_id>/Network/GrantKeys` with the desired keys (see [NETWORK_GRANT_KEYS](#network_grant_keys)). This topic is **not** published during SmartStart inclusion. SmartStart uses the provisioning entry's `UserRequestedKeys` array of key names instead (omitting the field grants every key the node requests; `null` or `[]` grants none); see [SmartStart MQTT API](../../mqtt_api/doc/smartstart_mqtt_api.md).
 
 ### NETWORK_GRANT_KEYS
 
@@ -385,7 +385,7 @@ zpc/<home_id>/Network/GrantKeys
 | `Keys` | number or string | Keys to grant (bitmask; use value from RequestedKeys/Report). |
 | `CSA` | boolean | (Optional) Client Side Authentication; use the CSA value from RequestedKeys/Report if present. |
 
-Sent in response to `Network/RequestedKeys/Report` during a standard S2 inclusion to grant or deny the requested security keys. This topic is not used during SmartStart inclusion — granted keys cannot be selected for SmartStart nodes and ZPC grants every key the node requests.
+Sent in response to `Network/RequestedKeys/Report` during a standard S2 inclusion to grant or deny the requested security keys. This topic is not used during SmartStart inclusion. ZPC rejects `Network/GrantKeys` and `Network/DSK/Accept` during SmartStart inclusion. The keys to grant are the names in the provisioning entry's `UserRequestedKeys` array (omitting the field grants every key the node requests; `null` or `[]` grants none); see [SmartStart MQTT API](../../mqtt_api/doc/smartstart_mqtt_api.md).
 
 ### NETWORK_REQUESTED_DSK_REPORT
 
