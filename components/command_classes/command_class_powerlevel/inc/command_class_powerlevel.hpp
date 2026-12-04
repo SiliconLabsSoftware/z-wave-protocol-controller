@@ -20,6 +20,7 @@
 #include "zwapi_protocol_basis.h"
 #include "zwapi_protocol_transport.h"
 #include "timer.hpp"
+#include <mutex>
 
 namespace zwave_command_class
 {
@@ -76,8 +77,11 @@ namespace zwave_command_class
             } power_level_test_t;
 
             static powerlevel_setting_t power_level_setting;
+            static std::mutex power_level_setting_mutex;
             static power_level_test_t power_level_test;
 
+            // Caller holds power_level_setting_mutex.
+            static void apply_power_level_setting_locked(rf_power_level_t new_power_level, uint8_t timeout);
             static void reset_power_level(void *data);
             static void set_power_level(rf_power_level_t new_power_level, uint8_t timeout);
             static void power_level_test_send_data_callback(uint8_t status, const zwapi_tx_report_t *tx_status, void *user);
