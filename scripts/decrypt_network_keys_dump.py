@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decrypt a ZPC encrypted security-keys dump (envelope).
+"""Decrypt a ZPC encrypted network keys dump (envelope).
 
 The ZPC seals its S2 network keys with an X25519 recipient public key and
 writes the envelope to disk as `<home_id>.bin`. This script decrypts that
@@ -14,7 +14,7 @@ files in the chosen directory named `<home_id>.yaml` and `<home_id>.txt`:
 By default, the outputs are written next to `--in`. Pass `--out <output_dir>`
 to write them into a specific directory (which must already exist).
 
-see `components/security/doc/security_keys_dump_mqtt_api.md` for details.
+see `components/network_keys_dump/doc/network_keys_dump_mqtt_api.md` for details.
 """
 
 import argparse

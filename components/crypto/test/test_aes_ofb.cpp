@@ -51,7 +51,7 @@ TEST_F(AesOfb, NistEncryptOneBlock)
     memcpy(iv, nist_iv, sizeof(iv));
     memcpy(buffer, nist_plain_64, sizeof(buffer));
 
-    ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_ofb_xor(std::span<const uint8_t, crypto::aes_key_size>(nist_key_128, crypto::aes_key_size), std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size), std::span<uint8_t>(buffer, sizeof(buffer))));
+    ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_ofb_xor(std::span<const uint8_t, crypto::aes_128_key_size>(nist_key_128, crypto::aes_128_key_size), std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size), std::span<uint8_t>(buffer, sizeof(buffer))));
     ExpectBytesEq(nist_cipher_64, buffer, sizeof(buffer));
 }
 
@@ -63,7 +63,7 @@ TEST_F(AesOfb, NistEncrypt64Bytes)
     memcpy(iv, nist_iv, sizeof(iv));
     memcpy(buffer, nist_plain_64, sizeof(buffer));
 
-    ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_ofb_xor(std::span<const uint8_t, crypto::aes_key_size>(nist_key_128, crypto::aes_key_size), std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size), std::span<uint8_t>(buffer, sizeof(buffer))));
+    ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_ofb_xor(std::span<const uint8_t, crypto::aes_128_key_size>(nist_key_128, crypto::aes_128_key_size), std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size), std::span<uint8_t>(buffer, sizeof(buffer))));
     ExpectBytesEq(nist_cipher_64, buffer, sizeof(buffer));
 }
 
@@ -75,7 +75,7 @@ TEST_F(AesOfb, NistEncryptPartialSevenBytes)
     memcpy(iv, nist_iv, sizeof(iv));
     memcpy(buffer, nist_plain_64, sizeof(buffer));
 
-    ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_ofb_xor(std::span<const uint8_t, crypto::aes_key_size>(nist_key_128, crypto::aes_key_size), std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size), std::span<uint8_t>(buffer, sizeof(buffer))));
+    ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_ofb_xor(std::span<const uint8_t, crypto::aes_128_key_size>(nist_key_128, crypto::aes_128_key_size), std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size), std::span<uint8_t>(buffer, sizeof(buffer))));
     ExpectBytesEq(nist_cipher_64, buffer, sizeof(buffer));
 }
 
@@ -87,7 +87,7 @@ TEST_F(AesOfb, NistDecryptViaXor)
     memcpy(iv, nist_iv, sizeof(iv));
     memcpy(buffer, nist_cipher_64, sizeof(buffer));
 
-    ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_ofb_xor(std::span<const uint8_t, crypto::aes_key_size>(nist_key_128, crypto::aes_key_size), std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size), std::span<uint8_t>(buffer, sizeof(buffer))));
+    ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_ofb_xor(std::span<const uint8_t, crypto::aes_128_key_size>(nist_key_128, crypto::aes_128_key_size), std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size), std::span<uint8_t>(buffer, sizeof(buffer))));
     ExpectBytesEq(nist_plain_64, buffer, sizeof(buffer));
 }
 
@@ -100,14 +100,14 @@ TEST_F(AesOfb, ZeroLengthLeavesIvAndDataUnchanged)
     memcpy(iv, nist_iv, sizeof(iv));
     memcpy(data, data_expected, sizeof(data));
 
-    ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_ofb_xor(std::span<const uint8_t, crypto::aes_key_size>(nist_key_128, crypto::aes_key_size), std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size), std::span<uint8_t>(data, 0)));
+    ASSERT_EQ(SL_STATUS_OK, crypto::default_crypto().aes_ofb_xor(std::span<const uint8_t, crypto::aes_128_key_size>(nist_key_128, crypto::aes_128_key_size), std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size), std::span<uint8_t>(data, 0)));
     ExpectBytesEq(nist_iv, iv, sizeof(iv));
     ExpectBytesEq(data_expected, data, sizeof(data));
 }
 
 TEST_F(AesOfb, XorCppApi)
 {
-    std::array<uint8_t, crypto::aes_key_size> key {};
+    std::array<uint8_t, crypto::aes_128_key_size> key {};
     memcpy(key.data(), nist_key_128, sizeof(key));
     std::array<uint8_t, crypto::aes_block_size> iv {};
     memcpy(iv.data(), nist_iv, sizeof(iv));
@@ -120,7 +120,7 @@ TEST_F(AesOfb, XorCppApi)
 
 TEST_F(AesOfb, EmptyDataPreservesKeyAndIv)
 {
-    std::array<uint8_t, crypto::aes_key_size> key;
+    std::array<uint8_t, crypto::aes_128_key_size> key;
     std::array<uint8_t, crypto::aes_block_size> iv;
     std::copy_n(nist_key_128, key.size(), key.begin());
     std::copy_n(nist_iv, iv.size(), iv.begin());
@@ -143,7 +143,7 @@ TEST_F(AesOfbInjection, RejectsIncompleteOutputAndReleasesKey)
     const auto original_output = output;
     ::testing::InSequence sequence;
     EXPECT_CALL(mock, crypto_init()).WillOnce(Return(PSA_SUCCESS));
-    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_OFB, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
+    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_OFB, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
     EXPECT_CALL(mock, cipher_encrypt_setup(_, 42, PSA_ALG_OFB)).WillOnce(Return(PSA_SUCCESS));
     EXPECT_CALL(mock, cipher_set_iv(_, ::testing::SizeIs(crypto::aes_block_size))).WillOnce(Return(PSA_SUCCESS));
     EXPECT_CALL(mock, cipher_update(_, _, _, _)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(0), Return(PSA_SUCCESS)));
@@ -160,7 +160,7 @@ TEST_F(AesOfbInjection, CleanupFailuresPreserveOperationError)
     const auto original_output = output;
     ::testing::InSequence sequence;
     EXPECT_CALL(mock, crypto_init()).WillOnce(Return(PSA_SUCCESS));
-    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_OFB, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
+    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_OFB, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
     EXPECT_CALL(mock, cipher_encrypt_setup(_, 42, PSA_ALG_OFB)).WillOnce(Return(PSA_SUCCESS));
     EXPECT_CALL(mock, cipher_set_iv(_, _)).WillOnce(Return(PSA_ERROR_NOT_SUPPORTED));
     EXPECT_CALL(mock, cipher_abort(_)).WillOnce(Return(PSA_ERROR_BAD_STATE));

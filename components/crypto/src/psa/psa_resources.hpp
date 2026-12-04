@@ -143,6 +143,114 @@ namespace crypto
             psa_cipher_operation_t operation_ = PSA_CIPHER_OPERATION_INIT;
             bool active_                      = false;
     };
+
+    /**
+     * @brief Abort an unfinished PSA key derivation when leaving scope.
+     */
+    class ScopedKeyDerivation
+    {
+        public:
+            /**
+             * @brief Create a guard with no active operation; psa must outlive the guard.
+             */
+            explicit ScopedKeyDerivation(PsaWrappersInterface &psa) : psa_(psa) {}
+
+            /**
+             * @brief Abort an active operation; cleanup errors are ignored.
+             */
+            ~ScopedKeyDerivation()
+            {
+                if (active_) {
+                    psa_.key_derivation_abort(operation_);
+                }
+            }
+
+            ScopedKeyDerivation(const ScopedKeyDerivation &)            = delete;
+            ScopedKeyDerivation &operator=(const ScopedKeyDerivation &) = delete;
+            ScopedKeyDerivation(ScopedKeyDerivation &&)                 = delete;
+            ScopedKeyDerivation &operator=(ScopedKeyDerivation &&)      = delete;
+
+            /**
+             * @brief Start a guarded key derivation.
+             *
+             * @param algorithm Key derivation algorithm.
+             * @return PSA_SUCCESS on success, PSA_ERROR_BAD_STATE if already active, otherwise a PSA error.
+             */
+            psa_status_t setup(psa_algorithm_t algorithm)
+            {
+                if (active_) {
+                    return PSA_ERROR_BAD_STATE;
+                }
+
+                const auto status = psa_.key_derivation_setup(operation_, algorithm);
+                active_           = status == PSA_SUCCESS;
+                return status;
+            }
+
+            /**
+             * @brief Access the guarded operation for providing inputs or reading output.
+             */
+            psa_key_derivation_operation_t &get() noexcept
+            {
+                return operation_;
+            }
+
+        private:
+            PsaWrappersInterface &psa_;
+            psa_key_derivation_operation_t operation_ = PSA_KEY_DERIVATION_OPERATION_INIT;
+            bool active_                              = false;
+    };
+
+    /**
+     * @brief Release an mbedtls PK context when leaving scope.
+     */
+    class ScopedPkContext
+    {
+        public:
+            /**
+             * @brief Initialize an empty PK context; psa must outlive the guard.
+             */
+            explicit ScopedPkContext(PsaWrappersInterface &psa) : psa_(psa)
+            {
+                psa_.pk_init(context_);
+            }
+
+            /**
+             * @brief Release the PK context.
+             */
+            ~ScopedPkContext()
+            {
+                psa_.pk_free(context_);
+            }
+
+            ScopedPkContext(const ScopedPkContext &)            = delete;
+            ScopedPkContext &operator=(const ScopedPkContext &) = delete;
+            ScopedPkContext(ScopedPkContext &&)                 = delete;
+            ScopedPkContext &operator=(ScopedPkContext &&)      = delete;
+
+            /**
+             * @brief Parse a public key into this context.
+             *
+             * @param key PEM or DER bytes. PEM input includes its terminating null byte.
+             * @return 0 on success, otherwise an mbedtls PK error.
+             */
+            int parse_public_key(std::span<const uint8_t> key)
+            {
+                return psa_.pk_parse_public_key(context_, key);
+            }
+
+            /**
+             * @brief Access the guarded PK context.
+             */
+            mbedtls_pk_context &get() noexcept
+            {
+                return context_;
+            }
+
+        private:
+            PsaWrappersInterface &psa_;
+            mbedtls_pk_context context_;
+    };
 }  // namespace crypto
 
 #endif

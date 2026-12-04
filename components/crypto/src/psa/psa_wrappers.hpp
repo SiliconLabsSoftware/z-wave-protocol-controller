@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <span>
 
+#include "mbedtls/pk.h"
 #include "psa/crypto.h"
 
 namespace crypto
@@ -186,6 +187,93 @@ namespace crypto
              * @return PSA_SUCCESS on success, otherwise a PSA error status.
              */
             virtual psa_status_t generate_random(std::span<uint8_t> output) = 0;
+
+            /**
+             * @brief Compute a hash over a complete message.
+             *
+             * @param algorithm Hash algorithm.
+             * @param input Message bytes.
+             * @param[out] hash Buffer receiving the digest.
+             * @param[out] hash_length Number of digest bytes written on success.
+             * @return PSA_SUCCESS on success, otherwise a PSA error status.
+             */
+            virtual psa_status_t hash_compute(psa_algorithm_t algorithm, std::span<const uint8_t> input, std::span<uint8_t> hash, size_t &hash_length) = 0;
+
+            /**
+             * @brief Start a key derivation operation.
+             *
+             * @param[in,out] operation Operation to configure.
+             * @param algorithm Key derivation algorithm.
+             * @return PSA_SUCCESS on success, otherwise a PSA error status.
+             */
+            virtual psa_status_t key_derivation_setup(psa_key_derivation_operation_t &operation, psa_algorithm_t algorithm) = 0;
+
+            /**
+             * @brief Provide a byte input to a key derivation operation.
+             *
+             * @param[in,out] operation Active operation.
+             * @param step Derivation step the bytes belong to.
+             * @param data Input bytes.
+             * @return PSA_SUCCESS on success, otherwise a PSA error status.
+             */
+            virtual psa_status_t key_derivation_input_bytes(psa_key_derivation_operation_t &operation, psa_key_derivation_step_t step, std::span<const uint8_t> data) = 0;
+
+            /**
+             * @brief Read derived bytes from a key derivation operation.
+             *
+             * @param[in,out] operation Active operation.
+             * @param[out] output Buffer receiving the derived bytes.
+             * @param[out] output_length Number of bytes written on success.
+             * @return PSA_SUCCESS on success, otherwise a PSA error status.
+             */
+            virtual psa_status_t key_derivation_output_bytes(psa_key_derivation_operation_t &operation, std::span<uint8_t> output, size_t &output_length) = 0;
+
+            /**
+             * @brief Abort a key derivation operation and release its resources.
+             *
+             * @param[in,out] operation Operation to reset.
+             * @return PSA_SUCCESS on success, otherwise a PSA error status.
+             */
+            virtual psa_status_t key_derivation_abort(psa_key_derivation_operation_t &operation) = 0;
+
+            /**
+             * @brief Initialize an empty PK context.
+             */
+            virtual void pk_init(mbedtls_pk_context &ctx) = 0;
+
+            /**
+             * @brief Release a PK context.
+             */
+            virtual void pk_free(mbedtls_pk_context &ctx) = 0;
+
+            /**
+             * @brief Parse a PEM or DER public key into an empty PK context.
+             *
+             * @param[in,out] ctx Empty PK context.
+             * @param key PEM or DER bytes. PEM input includes its terminating null byte.
+             * @return 0 on success, otherwise an mbedtls PK error.
+             */
+            virtual int pk_parse_public_key(mbedtls_pk_context &ctx, std::span<const uint8_t> key) = 0;
+
+            /**
+             * @brief Get the PSA key type represented by a populated PK context.
+             */
+            virtual psa_key_type_t pk_get_key_type(const mbedtls_pk_context &ctx) = 0;
+
+            /**
+             * @brief Get the key size in bits represented by a populated PK context.
+             */
+            virtual size_t pk_get_bitlen(const mbedtls_pk_context &ctx) = 0;
+
+            /**
+             * @brief Export the public key of a PK context in the PSA import format.
+             *
+             * @param ctx Populated PK context.
+             * @param[out] output Buffer receiving the exported key.
+             * @param[out] output_length Number of bytes written on success.
+             * @return 0 on success, otherwise an mbedtls PK error.
+             */
+            virtual int pk_write_pubkey_psa(const mbedtls_pk_context &ctx, std::span<uint8_t> output, size_t &output_length) = 0;
     };
 
 }  // namespace crypto

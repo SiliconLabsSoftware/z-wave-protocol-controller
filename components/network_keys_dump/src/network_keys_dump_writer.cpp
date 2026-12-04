@@ -11,7 +11,7 @@
  *
  *****************************************************************************/
 
-#include "security_keys_dump_writer.hpp"
+#include "network_keys_dump_impl.hpp"
 
 #include "log.h"
 
@@ -24,11 +24,11 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-namespace security
+namespace network_keys_dump
 {
     namespace
     {
-        constexpr std::string_view LOG_TAG = "security_keys_dump_writer";
+        constexpr std::string_view LOG_TAG = "network_keys_dump_writer";
 
         // Split "/a/b/c.bin" -> "/a/b" (parent). Returns "." if no slash.
         std::string parent_dir(const std::string &path)
@@ -133,7 +133,7 @@ namespace security
         }
     }  // namespace
 
-    sl_status_t write_security_keys_dump(const std::string &path, const uint8_t *data, std::size_t len)
+    sl_status_t NetworkKeysDump::write_network_keys_dump(const std::string &path, const uint8_t *data, std::size_t len)
     {
         if (path.empty()) {
             return SL_STATUS_INVALID_PARAMETER;
@@ -198,4 +198,4 @@ namespace security
 
         return SL_STATUS_OK;
     }
-}  // namespace security
+}  // namespace network_keys_dump

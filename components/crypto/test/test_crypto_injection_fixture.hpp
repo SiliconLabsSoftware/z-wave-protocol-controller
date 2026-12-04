@@ -31,7 +31,7 @@ class CryptoInjection : public ::testing::Test
         StrictMock<crypto::test::PsaWrappersMock> mock;
         crypto::Crypto implementation {mock};
         crypto::CryptoInterface &algorithms {implementation};
-        const std::array<uint8_t, crypto::aes_key_size> key {};
+        const std::array<uint8_t, crypto::aes_128_key_size> key {};
         const std::array<uint8_t, crypto::aes_block_size> input {};
         std::array<uint8_t, crypto::aes_block_size> output {};
 
@@ -42,7 +42,7 @@ class CryptoInjection : public ::testing::Test
 
         void expect_import_failure(psa_key_usage_t usage, psa_algorithm_t algorithm)
         {
-            EXPECT_CALL(mock, import_key(usage, algorithm, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_key_bits)).WillOnce(Return(PSA_ERROR_INSUFFICIENT_MEMORY));
+            EXPECT_CALL(mock, import_key(usage, algorithm, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits)).WillOnce(Return(PSA_ERROR_INSUFFICIENT_MEMORY));
         }
 };
 
@@ -86,6 +86,14 @@ class X25519RealInjection : public CryptoRealInjection
 {};
 class RandInjection : public CryptoInjection
 {};
+class Sha256Injection : public CryptoInjection
+{};
+class HkdfInjection : public CryptoInjection
+{};
+class AesGcmInjection : public CryptoInjection
+{};
+class PemInjection : public CryptoInjection
+{};
 
 enum class CipherFailureStage { Setup, SetIv, Update, Finish };
 
@@ -116,7 +124,7 @@ class CryptoMultipartFailure : public CryptoInjection, public ::testing::WithPar
             ::testing::InSequence sequence;
 
             EXPECT_CALL(mock, crypto_init()).WillOnce(Return(PSA_SUCCESS));
-            EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, algorithm, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
+            EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, algorithm, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
             EXPECT_CALL(mock, cipher_encrypt_setup(_, 42, algorithm)).WillOnce([this, stage](psa_cipher_operation_t &candidate, psa_key_id_t, psa_algorithm_t) {
                 operation = &candidate;
                 return stage == CipherFailureStage::Setup ? PSA_ERROR_BAD_STATE : PSA_SUCCESS;

@@ -40,5 +40,13 @@ class X25519 : public Crypto
 {};
 class Rand : public Crypto
 {};
+class Sha256 : public Crypto
+{};
+class Hkdf : public Crypto
+{};
+class AesGcm : public Crypto
+{};
+class Pem : public Crypto
+{};
 
 #endif

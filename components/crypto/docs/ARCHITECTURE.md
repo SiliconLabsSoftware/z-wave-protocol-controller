@@ -2,7 +2,7 @@
 
 ## Role
 
-`crypto` implements the cryptographic operations ZPC needs for Z-Wave S0 and S2 security: AES-128 ECB, CCM, CMAC, OFB, and the S0 CBC-MAC; AES-128 CTR-DRBG; X25519 key agreement; and random generation. It is a C++ library built on the PSA Crypto API, implemented by TF-PSA-Crypto. S0 and S2 are written in C and use it through the [`crypto_c` adapter](../../crypto_c/docs/ARCHITECTURE.md).
+`crypto` implements the cryptographic operations ZPC needs for Z-Wave S0 and S2 security and for the network keys dump: AES-128 ECB, CCM, CMAC, OFB, and the S0 CBC-MAC; AES-256 GCM; AES-128 CTR-DRBG; SHA-256; HKDF-SHA256; X25519 key agreement and PEM public-key parsing; and random generation. It is a C++ library built on the PSA Crypto API, implemented by TF-PSA-Crypto. S0 and S2 are written in C and use it through the [`crypto_c` adapter](../../crypto_c/docs/ARCHITECTURE.md).
 
 Z-Wave protocol logic, network key storage, and S2 key derivation stay in the S0 and S2 modules.
 
@@ -39,7 +39,7 @@ CTR-DRBG is AES-128 CTR-DRBG without a derivation function, reseeding, or additi
 
 ## Integration
 
-`crypto_c` is currently the only production consumer. A C++ consumer would include `crypto.hpp` and link the `crypto` CMake target for `default_crypto()`. Code that only needs `CryptoInterface` can link `crypto_api`, which provides the header and `common` but no implementation, and receive an implementation from its caller.
+Production consumers are `crypto_c` and `network_keys_dump`. A C++ consumer includes `crypto.hpp` and links the `crypto` CMake target for `default_crypto()`. Code that only needs `CryptoInterface` can link `crypto_api`, which provides the header and `common` but no implementation, and receive an implementation from its caller. `network_keys_dump` does this: it links `crypto_api` publicly and receives `default_crypto()` from `default_network_keys_dump()`.
 
 `crypto` is a static library. It exposes `crypto_api` and links TF-PSA-Crypto privately, so PSA headers are not visible to consumers.
 
@@ -49,6 +49,6 @@ Function contracts are documented with Doxygen in [`include/crypto.hpp`](../incl
 
 ## Tests
 
-With `UNIT_TEST` enabled, `test/` checks `default_crypto()` against published vectors (NIST SP 800-38A, RFC 4493, RFC 7748), a reference S0 CBC-MAC computation, and precomputed CTR-DRBG state and output values. `PsaWrappers` and the status conversion are tested directly against TF-PSA-Crypto. A mock `PsaWrappersInterface` checks error propagation and that `ScopedKey` and `ScopedCipherOperation` release resources exactly once. Test fixtures call `mbedtls_psa_crypto_free()` in teardown, so each test starts with fresh PSA state.
+With `UNIT_TEST` enabled, `test/` checks `default_crypto()` against published vectors (NIST SP 800-38A, NIST SP 800-38D, FIPS 180-4, RFC 4493, RFC 5869, RFC 7748), a reference S0 CBC-MAC computation, and precomputed CTR-DRBG state and output values. PEM parsing is checked with the RFC 7748 X25519 public key and with a non-X25519 key. `PsaWrappers` and the status conversion are tested directly against TF-PSA-Crypto. A mock `PsaWrappersInterface` checks error propagation and that `ScopedKey` and `ScopedCipherOperation` release resources exactly once. Test fixtures call `mbedtls_psa_crypto_free()` in teardown, so each test starts with fresh PSA state.
 
 The `crypto_test_support` target provides `crypto::test::CryptoMock` in `test/support/crypto_mock.hpp` for tests of consuming modules.
