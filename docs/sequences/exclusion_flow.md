@@ -75,9 +75,10 @@ The exclusion flow described above requires the device to actively participate. 
 2. Subscribe to `zpc/<home_id>/Network/Node/RemoveFailed/Report` for the result.
 3. If the result is `"ok"`, also expect a `Network/Node/Remove/Report` with the node ID and DSK (same report as a normal exclusion).
 
-- **Node ID not in the network:** ZPC does not send a NOP. It reports `{"node_id": <id>, "status": "fail", "reason": "operation_failed"}` on `RemoveFailed/Report`.
-- **Node not reachable:** The controller sends a NOP, then removes the node and reports `{"node_id": <id>, "status": "ok", "reason": "operation_successful"}` on `RemoveFailed/Report`. A `Network/Node/Remove/Report` with the node's DSK is also published.
-- **Node reachable:** The controller sends a NOP; the node is not considered failed, so the controller does **not** remove it and reports `{"node_id": <id>, "status": "fail", "reason": "node_online"}` on `RemoveFailed/Report`. Use the normal exclusion flow (`Network/Node/Remove`) instead.
+- **Node ID 0 or not in the network:** ZPC does not send a NOP. It reports `{"node_id": <id>, "status": "fail", "reason": "operation_failed"}` on `RemoveFailed/Report`.
+- **Non-listening node that is not Network Monitor offline:** ZPC does not send a NOP and does not remove the node. It reports `{"node_id": <id>, "status": "fail", "reason": "node_not_offline"}`.
+- **Non-listening node that is offline, or an always-listening or frequently-listening node that is not reachable:** The controller sends a NOP. The failed transmission puts the NodeID on the controller failed-node list, then ZW_RemoveFailedNode removes it. The report is `{"node_id": <id>, "status": "ok", "reason": "operation_successful"}` on `RemoveFailed/Report`. A `Network/Node/Remove/Report` with the node's DSK is also published.
+- **Node reachable:** The controller sends a NOP; the node is not considered failed, so the controller does **not** remove it and reports `{"node_id": <id>, "status": "fail", "reason": "node_online"}` on `RemoveFailed/Report`. `node_online` means the node answered the NOP. Use the normal exclusion flow (`Network/Node/Remove`) instead.
 
 See [NETWORK_NODE_REMOVE_FAILED](../../components/network_manager/doc/network_management_mqtt_api.md#network_node_remove_failed) for full payload details.
 
