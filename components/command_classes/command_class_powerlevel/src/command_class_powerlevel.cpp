@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <fmt/base.h>
 #include <fmt/format.h>
+#include <mutex>
 #include <string_view>
 
 // Base class
@@ -33,32 +34,40 @@ namespace zwave_command_class
     [[maybe_unused]] static constexpr std::string_view LOG_TAG = "command_class_powerlevel";
 
     command_class_powerlevel::powerlevel_setting_t command_class_powerlevel::power_level_setting = {};
-    command_class_powerlevel::power_level_test_t command_class_powerlevel::power_level_test      = {};
+    std::mutex command_class_powerlevel::power_level_setting_mutex {};
+    command_class_powerlevel::power_level_test_t command_class_powerlevel::power_level_test = {};
 
     command_class_powerlevel::command_class_powerlevel()
     {
         // Constructor body - can be empty or contain initialization logic
     }
 
+    void command_class_powerlevel::apply_power_level_setting_locked(rf_power_level_t new_power_level, uint8_t timeout)
+    {
+        if (new_power_level == NORMAL_POWER) {
+            power_level_setting.power_level     = NORMAL_POWER;
+            power_level_setting.expiration_time = 0;
+            timer_stop(&power_level_setting.timer);
+            zwapi_set_rf_power_level(power_level_setting.power_level);
+            return;
+        }
+
+        power_level_setting.power_level     = new_power_level;
+        power_level_setting.expiration_time = clock_time() + (timeout * CLOCK_SECOND);
+        zwapi_set_rf_power_level(power_level_setting.power_level);
+        timer_set(&power_level_setting.timer, timeout * CLOCK_SECOND, command_class_powerlevel::reset_power_level, 0);
+    }
+
     void command_class_powerlevel::reset_power_level(void *data)
     {
-        timer_stop(&power_level_setting.timer);
-        power_level_setting.power_level     = NORMAL_POWER;
-        power_level_setting.expiration_time = 0;
-        zwapi_set_rf_power_level(power_level_setting.power_level);
+        std::lock_guard<std::mutex> lock(power_level_setting_mutex);
+        apply_power_level_setting_locked(NORMAL_POWER, 0);
     }
 
     void command_class_powerlevel::set_power_level(rf_power_level_t new_power_level, uint8_t timeout)
     {
-        power_level_setting.power_level = new_power_level;
-
-        if (new_power_level == NORMAL_POWER) {
-            reset_power_level(nullptr);
-            return;
-        }
-        zwapi_set_rf_power_level(power_level_setting.power_level);
-        timer_set(&power_level_setting.timer, timeout * CLOCK_SECOND, command_class_powerlevel::reset_power_level, 0);
-        power_level_setting.expiration_time = clock_time() + (timeout * CLOCK_SECOND);
+        std::lock_guard<std::mutex> lock(power_level_setting_mutex);
+        apply_power_level_setting_locked(new_power_level, timeout);
     }
 
     void command_class_powerlevel::power_level_test_send_data_callback(uint8_t status, const zwapi_tx_report_t *tx_status, void *user)
@@ -104,12 +113,20 @@ namespace zwave_command_class
             return SL_STATUS_OK;
         }
 
-        uint8_t timeout = 0;
-        if (power_level_setting.expiration_time > 0) {
-            timeout = (uint8_t)((power_level_setting.expiration_time - clock_time()) / 1000);
+        rf_power_level_t power_level = NORMAL_POWER;
+        uint64_t expiration_time     = 0;
+        {
+            std::lock_guard<std::mutex> lock(power_level_setting_mutex);
+            power_level     = power_level_setting.power_level;
+            expiration_time = power_level_setting.expiration_time;
         }
 
-        report_frame.add_raw_byte((uint8_t)power_level_setting.power_level);
+        uint8_t timeout = 0;
+        if (expiration_time > 0) {
+            timeout = (uint8_t)((expiration_time - clock_time()) / 1000);
+        }
+
+        report_frame.add_raw_byte((uint8_t)power_level);
         report_frame.add_raw_byte(timeout);
 
         frame = report_frame.generate_frame();
