@@ -31,7 +31,9 @@
 #include <sstream>
 #include <nlohmann/json.hpp>
 #include <array>
+#include <cstdint>
 #include <cstring>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -356,7 +358,8 @@ done_protocol_discovery:
             sl_log_warning(LOG_TAG, "Ignoring SmartStart prime for NWI HomeID %X — end device interview in progress", home_id);
             return;
         }
-        zwave_network_management_add_node_with_dsk(dsk_internal, KEY_CLASS_ALL, preferred_protocol);
+        const zwave_keyset_t user_requested_keys = matched->user_requested_keys.value_or(static_cast<zwave_keyset_t>(KEY_CLASS_ALL));
+        zwave_network_management_add_node_with_dsk(dsk_internal, user_requested_keys, preferred_protocol);
     }
 
     void zwave_smartstart_management_on_node_added(sl_status_t status, const zwave_node_info_t *nif, zwave_node_id_t node_id, const zwave_dsk_t dsk, zwave_keyset_t granted_keys, zwave_kex_fail_type_t kex_fail_type, zwave_protocol_t inclusion_protocol)
@@ -463,6 +466,19 @@ namespace smartstart
                             preferred_protocols.push_back(prot.front());
                         }
                         entry.preferred_protocols = preferred_protocols;
+                    }
+                    if (element.contains("UserRequestedKeys") && !element["UserRequestedKeys"].is_null()) {
+                        const nlohmann::json &user_requested_keys_json = element["UserRequestedKeys"];
+                        if (!user_requested_keys_json.is_number_integer() && !user_requested_keys_json.is_number_unsigned()) {
+                            sl_log_warning(LOG_TAG, "SmartStart UserRequestedKeys must be an integer from 0 to 255.");
+                            return SL_STATUS_FAIL;
+                        }
+                        const int64_t user_requested_keys_value = user_requested_keys_json.get<int64_t>();
+                        if (user_requested_keys_value < 0 || user_requested_keys_value > static_cast<int64_t>(std::numeric_limits<zwave_keyset_t>::max())) {
+                            sl_log_warning(LOG_TAG, "SmartStart UserRequestedKeys must be an integer from 0 to 255.");
+                            return SL_STATUS_FAIL;
+                        }
+                        entry.user_requested_keys = static_cast<zwave_keyset_t>(user_requested_keys_value);
                     }
                     parsed.try_emplace(entry.dsk, entry);
                     has_entries_awaiting_inclusion = true;
@@ -630,6 +646,9 @@ namespace zwave_component
                         nlohmann::json item;
                         item["DSK"]                = entry.dsk;
                         item["PreferredProtocols"] = entry.preferred_protocols;
+                        if (entry.user_requested_keys.has_value()) {
+                            item["UserRequestedKeys"] = *entry.user_requested_keys;
+                        }
                         result["value"].push_back(std::move(item));
                     }
                     zwave_command_class::SmartStartMqttApi::publish_smartstart_list(result.dump());

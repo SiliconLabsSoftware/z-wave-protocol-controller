@@ -96,7 +96,7 @@ zwave_network_management_activity_t zwave_network_management_get_activity(zwave_
     }
 }
 
-sl_status_t zwave_network_management_add_node_with_dsk(const zwave_dsk_t dsk, zwave_keyset_t granted_keys, zwave_protocol_t preferred_inclusion)
+sl_status_t zwave_network_management_add_node_with_dsk(const zwave_dsk_t dsk, zwave_keyset_t user_requested_keys, zwave_protocol_t preferred_inclusion)
 {
     if (false == network_management_is_ready_for_a_new_operation()) {
         sl_log_info(LOG_TAG,
@@ -108,7 +108,7 @@ sl_status_t zwave_network_management_add_node_with_dsk(const zwave_dsk_t dsk, zw
     // Stack copy: post_event embeds a by-value copy in the queue entry.
     smartstart_event_data_t smartstart_event_data = {};
     memcpy(smartstart_event_data.dsk, dsk, sizeof(zwave_dsk_t));
-    smartstart_event_data.granted_keys        = granted_keys;
+    smartstart_event_data.user_requested_keys = user_requested_keys;
     smartstart_event_data.preferred_inclusion = preferred_inclusion;
     zwave_network_management_post_event(NM_EV_NODE_ADD_SMART_START, (void *)&smartstart_event_data);
     return SL_STATUS_OK;

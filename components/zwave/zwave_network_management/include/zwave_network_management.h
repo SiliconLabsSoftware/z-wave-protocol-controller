@@ -111,12 +111,13 @@ sl_status_t zwave_network_management_add_node();
  * - on_add_node_started
  * - on_node_added
  *
- * @param dsk                   The full DSK of the node to add
- * @param granted_keys          The S2 keys to grant to the new node.
+ * @param dsk                     The full DSK of the node to add
+ * @param user_requested_keys   Keys the provisioning entry asked to grant. Bits the node does not request are not granted.
+ *                              0xFF grants every key the node requests and does not warn.
  * @param preferred_inclusion   The preferred protocol to use for inclusion.
  * @return sl_status_t FAILURE is state is not IDLE
  */
-sl_status_t zwave_network_management_add_node_with_dsk(const zwave_dsk_t dsk, zwave_keyset_t granted_keys, zwave_protocol_t preferred_inclusion);
+sl_status_t zwave_network_management_add_node_with_dsk(const zwave_dsk_t dsk, zwave_keyset_t user_requested_keys, zwave_protocol_t preferred_inclusion);
 
 /**
  * @brief Set the controller in SmartStart Add mode.

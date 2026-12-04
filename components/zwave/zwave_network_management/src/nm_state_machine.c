@@ -43,6 +43,7 @@
 #include "zwave_s0_network.h"
 #include "zwave_s2_network.h"
 #include "zwave_s2_keystore.h"
+#include "s2_keystore.h"
 #include "zwave_tx.h"
 #include "smartstart.hpp"
 #include "mqtt_handler.h"
@@ -114,6 +115,20 @@ static void nm_timer_stop(void)
 {
     nm_timeout_generation++;
     timer_stop(&nms.timer);
+}
+
+static void warn_smartstart_keys_node_did_not_request(void)
+{
+    if (nms.granted_keys == KEY_CLASS_ALL) {
+        return;
+    }
+
+    const zwave_keyset_t not_granted = (zwave_keyset_t)(nms.granted_keys & (zwave_keyset_t)~nms.requested_keys);
+    if (not_granted == 0) {
+        return;
+    }
+
+    sl_log_warning(LOG_TAG, "SmartStart inclusion will not grant 0x%02X as the node did not request those keys", not_granted);
 }
 
 /* Timer used to abort s2 incl asynchronously to avoid a buffer overwrite
@@ -523,7 +538,7 @@ void nm_fsm_post_event(nm_event_t ev, void *event_data)
                             ((e->preferred_inclusion == PROTOCOL_ZWAVE_LONG_RANGE) ? "Z-Wave Long Range" : "Z-Wave"));
                 zwapi_add_smartstart_node_to_network(inclusion_mode, (&e->dsk[8]), add_node_status_update);
                 nm_state_store(NM_WAITING_FOR_ADD);
-                nms.granted_keys = e->granted_keys;
+                nms.granted_keys = e->user_requested_keys;
                 nms.flags        = NMS_FLAG_S2_ADD | NMS_FLAG_SMART_START_INCLUSION;
                 nm_timer_set(ADD_REMOVE_TIMEOUT);
 
@@ -820,7 +835,12 @@ void nm_fsm_post_event(nm_event_t ev, void *event_data)
                 // We dont leave the NM_WAIT_FOR_SECURE_ADD here because
                 // we are still just proxying for the Security FSM
                 if (nms.flags & NMS_FLAG_SMART_START_INCLUSION) {
-                    zwave_s2_key_grant(0x01, nms.requested_keys & nms.granted_keys, 0);
+                    warn_smartstart_keys_node_did_not_request();
+                    const zwave_keyset_t keys_to_grant = (zwave_keyset_t)(nms.requested_keys & nms.granted_keys);
+                    if ((nms.inclusion_protocol == PROTOCOL_ZWAVE_LONG_RANGE) && (keys_to_grant == 0)) {
+                        sl_log_warning(LOG_TAG, "SmartStart Long Range inclusion will fail as no keys are granted");
+                    }
+                    zwave_s2_key_grant(0x01, keys_to_grant, 0);
                 } else {
                     zwave_controller_on_keys_report(nms.requested_csa, nms.requested_keys);
                 }
