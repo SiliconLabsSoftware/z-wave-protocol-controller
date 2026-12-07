@@ -134,7 +134,7 @@ sl_status_t zwave_network_management_set_default()
     return SL_STATUS_OK;
 }
 
-sl_status_t zwave_network_management_remove_failed(zwave_node_id_t node_id)
+static sl_status_t zwave_network_management_prepare_remove_failed(zwave_node_id_t node_id)
 {
     if (false == network_management_is_ready_for_a_new_operation()) {
         sl_log_info(LOG_TAG,
@@ -153,8 +153,18 @@ sl_status_t zwave_network_management_remove_failed(zwave_node_id_t node_id)
         return SL_STATUS_NOT_FOUND;
     }
 
-    sl_log_info(LOG_TAG, "Initiating a Remove Offline operation for NodeID: %d\n", node_id);
     nms.node_id_being_handled = node_id;
+    return SL_STATUS_OK;
+}
+
+sl_status_t zwave_network_management_remove_failed(zwave_node_id_t node_id)
+{
+    sl_status_t status = zwave_network_management_prepare_remove_failed(node_id);
+    if (status != SL_STATUS_OK) {
+        return status;
+    }
+
+    sl_log_info(LOG_TAG, "Initiating a Remove Offline operation for NodeID: %d\n", node_id);
     zwave_network_management_post_event(NM_EV_REMOVE_FAILED, 0);
     return SL_STATUS_OK;
 }
