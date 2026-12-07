@@ -46,16 +46,15 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Configuration/Report/ConfigurationBulkRe
   "number_of_parameters": "0x12",
   "reports_to_follow": "0x12",
   "properties1": {
-    "size": "0x05",
-    "handshake": "0x05",
-    "default_flag": "0x05"
+    "size": "0x02",
+    "handshake": "0x40",
+    "default_flag": "0x80"
   },
   "vg": [
     {
       "parameter": [
         "0x01",
-        "0x02",
-        "0x03"
+        "0x02"
       ]
     }
   ]
@@ -74,16 +73,15 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Configuration/Command/ConfigurationBulkS
   "parameter_offset": "0x2574",
   "number_of_parameters": "0x12",
   "properties1": {
-    "size": "0x05",
-    "handshake": "0x05",
-    "default_flag": "0x05"
+    "size": "0x02",
+    "handshake": "0x01",
+    "default_flag": "0x01"
   },
   "vg": [
     {
       "parameter": [
         "0x01",
-        "0x02",
-        "0x03"
+        "0x02"
       ]
     }
   ]
@@ -114,12 +112,11 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Configuration/Report/ConfigurationReport
 {
   "parameter_number": "0x12",
   "level": {
-    "size": "0x05"
+    "size": "0x02"
   },
   "configuration_value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -135,13 +132,12 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Configuration/Command/ConfigurationSet
 {
   "parameter_number": "0x12",
   "level": {
-    "size": "0x05",
-    "default_flag": "0x05"
+    "size": "0x02",
+    "default_flag": "0x01"
   },
   "configuration_value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -172,8 +168,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Configuration/Report/ConfigurationNameRe
   "reports_to_follow": "0x12",
   "name": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -204,8 +199,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Configuration/Report/ConfigurationInfoRe
   "reports_to_follow": "0x12",
   "info": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -223,7 +217,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Configuration/Command/ConfigurationPrope
 }
 ```
 ### CONFIGURATION_PROPERTIES_REPORT
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/Configuration/Report/ConfigurationPropertiesReport
@@ -234,31 +228,27 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Configuration/Report/ConfigurationProper
 {
   "parameter_number": "0x2574",
   "properties1": {
-    "size": "0x05",
-    "format": "0x05",
-    "readonly": "0x05",
-    "altering_capabilities": "0x05"
+    "size": "0x02",
+    "format": "0x00",
+    "readonly": "0x40",
+    "altering_capabilities": "0x80"
   },
   "min_value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "max_value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "default_value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "next_parameter_number": "0x2574",
   "properties2": {
-    "advanced": "0x05",
-    "no_bulk_support": "0x05",
-    "reserved1": "0x05"
+    "advanced": "0x01",
+    "no_bulk_support": "0x02"
   }
 }
 ```

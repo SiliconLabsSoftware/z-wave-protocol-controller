@@ -32,8 +32,8 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatFanMode/Report/ThermostatFanMo
 ```json
 {
   "properties1": {
-    "fan_mode": "0x05",
-    "off": "0x05"
+    "fan_mode": "0x00",
+    "off": "0x80"
   }
 }
 ```
@@ -48,8 +48,8 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatFanMode/Command/ThermostatFanM
 ```json
 {
   "properties1": {
-    "fan_mode": "0x05",
-    "off": "0x05"
+    "fan_mode": "0x00",
+    "off": "0x01"
   }
 }
 ```

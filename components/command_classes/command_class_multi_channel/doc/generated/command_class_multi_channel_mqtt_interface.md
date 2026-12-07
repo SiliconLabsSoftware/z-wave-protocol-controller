@@ -28,7 +28,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannel/Command/MultiChannelCapabil
 ```json
 {
   "properties1": {
-    "end_point": "0x05"
+    "end_point": "0x01"
   }
 }
 ```
@@ -43,15 +43,14 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannel/Report/MultiChannelCapabili
 ```json
 {
   "properties1": {
-    "end_point": "0x05",
-    "dynamic": "0x05"
+    "end_point": "0x01",
+    "dynamic": "0x80"
   },
   "generic_device_class": "0x12",
   "specific_device_class": "0x12",
   "command_class": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -66,18 +65,17 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannel/Command/MultiChannelCmdEnca
 ```json
 {
   "properties1": {
-    "source_end_point": "0x05"
+    "source_end_point": "0x01"
   },
   "properties2": {
-    "destination_end_point": "0x05",
-    "bit_address": "0x05"
+    "destination_end_point": "0x01",
+    "bit_address": "0x01"
   },
   "command_class": "0x12",
   "command": "0x12",
   "parameter": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -111,7 +109,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannel/Report/MultiChannelEndPoint
   "vg": [
     {
       "properties1": {
-        "end_point": "0x05"
+        "end_point": "0x01"
       }
     }
   ]
@@ -139,14 +137,14 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannel/Report/MultiChannelEndPoint
 ```json
 {
   "properties1": {
-    "identical": "0x05",
-    "dynamic": "0x05"
+    "identical": "0x40",
+    "dynamic": "0x80"
   },
   "properties2": {
-    "individual_end_points": "0x05"
+    "individual_end_points": "0x01"
   },
   "properties3": {
-    "aggregated_end_points": "0x05"
+    "aggregated_end_points": "0x01"
   }
 }
 ```
@@ -161,14 +159,13 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannel/Command/MultiInstanceCmdEnc
 ```json
 {
   "properties1": {
-    "instance": "0x05"
+    "instance": "0x01"
   },
   "command_class": "0x12",
   "command": "0x12",
   "parameter": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -197,7 +194,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannel/Report/MultiInstanceReport
 {
   "command_class": "0x12",
   "properties1": {
-    "instances": "0x05"
+    "instances": "0x01"
   }
 }
 ```
@@ -212,7 +209,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannel/Command/MultiChannelAggrega
 ```json
 {
   "properties1": {
-    "aggregated_end_point": "0x05"
+    "aggregated_end_point": "0x01"
   }
 }
 ```
@@ -227,7 +224,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannel/Report/MultiChannelAggregat
 ```json
 {
   "properties1": {
-    "aggregated_end_point": "0x05"
+    "aggregated_end_point": "0x01"
   },
   "number_of_bit_masks": "0x12"
 }

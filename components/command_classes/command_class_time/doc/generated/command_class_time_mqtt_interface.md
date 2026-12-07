@@ -73,13 +73,13 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Time/Report/TimeOffsetReport
 ```json
 {
   "level": {
-    "hour_tzo": "0x05",
-    "sign_tzo": "0x05"
+    "hour_tzo": "0x01",
+    "sign_tzo": "0x80"
   },
   "minute_tzo": "0x12",
   "level2": {
-    "minute_offset_dst": "0x05",
-    "sign_offset_dst": "0x05"
+    "minute_offset_dst": "0x01",
+    "sign_offset_dst": "0x80"
   },
   "month_start_dst": "0x12",
   "day_start_dst": "0x12",
@@ -100,13 +100,13 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Time/Command/TimeOffsetSet
 ```json
 {
   "level": {
-    "hour_tzo": "0x05",
-    "sign_tzo": "0x05"
+    "hour_tzo": "0x01",
+    "sign_tzo": "0x01"
   },
   "minute_tzo": "0x12",
   "level2": {
-    "minute_offset_dst": "0x05",
-    "sign_offset_dst": "0x05"
+    "minute_offset_dst": "0x01",
+    "sign_offset_dst": "0x01"
   },
   "month_start_dst": "0x12",
   "day_start_dst": "0x12",
@@ -127,9 +127,9 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Time/Report/TimeReport
 ```json
 {
   "properties1": {
-    "hour_local_time": "0x05",
-    "time_source": "0x05",
-    "rtc_failure": "0x05"
+    "hour_local_time": "0x01",
+    "time_source": "0x00",
+    "rtc_failure": "0x80"
   },
   "minute_local_time": "0x12",
   "second_local_time": "0x12"
@@ -161,7 +161,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Time/Command/TimeSet
 ```json
 {
   "properties1": {
-    "hour": "0x05"
+    "hour": "0x01"
   },
   "minute": "0x12",
   "second": "0x12"

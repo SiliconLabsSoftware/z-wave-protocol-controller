@@ -21,14 +21,12 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Security/Report/SecurityCommandsSupporte
   "reports_to_follow": "0x12",
   "command_class_support": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "command_class_mark": "0xFF",
   "command_class_control": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

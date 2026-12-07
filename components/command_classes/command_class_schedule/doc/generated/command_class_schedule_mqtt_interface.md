@@ -41,29 +41,29 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Schedule/Report/ScheduleSupportedReport
 {
   "number_of_supported_schedule_id": "0x12",
   "properties1": {
-    "start_time_support": "0x05",
-    "fallback_support": "0x05",
-    "support_enable_disable": "0x05"
+    "start_time_support": "0x01",
+    "fallback_support": "0x40",
+    "support_enable_disable": "0x80"
   },
   "number_of_supported_cc": "0x12",
   "vg1": [
     {
       "supported_cc": "0x12",
       "properties2": {
-        "supported_command": "0x05"
+        "supported_command": "0x01"
       }
     }
   ],
   "properties3": {
-    "supported_override_types": "0x05",
-    "override_support": "0x05"
+    "supported_override_types": "0x01",
+    "override_support": "0x80"
   },
   "schedule_id_block": "0x12",
   "number_of_supported_schedule_blocks": "0x12"
 }
 ```
 ### COMMAND_SCHEDULE_SET
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/Schedule/Command/CommandScheduleSet
@@ -76,26 +76,23 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Schedule/Command/CommandScheduleSet
   "schedule_id_block": "0x12",
   "start_year": "0x12",
   "properties1": {
-    "start_month": "0x05",
-    "recurrence_offset": "0x05"
+    "start_month": "0x01",
+    "recurrence_offset": "0x01"
   },
   "properties2": {
-    "start_day_of_month": "0x05",
-    "recurrence_mode": "0x05",
-    "reserved1": "0x05"
+    "start_day_of_month": "0x01",
+    "recurrence_mode": "0x00"
   },
   "properties3": {
-    "start_weekday": "0x05",
-    "reserved2": "0x05"
+    "start_weekday": "0x01"
   },
   "properties4": {
-    "start_hour": "0x05",
-    "duration_type": "0x05"
+    "start_hour": "0x01",
+    "duration_type": "0x01"
   },
   "properties5": {
-    "start_minute": "0x05",
-    "relative": "0x05",
-    "reserved3": "0x05"
+    "start_minute": "0x01",
+    "relative": "0x01"
   },
   "duration_byte": "0x2574",
   "reports_to_follow": "0x12",
@@ -105,8 +102,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Schedule/Command/CommandScheduleSet
       "cmd_length": "0x12",
       "cmd_byte": [
         "0x01",
-        "0x02",
-        "0x03"
+        "0x02"
       ]
     }
   ]
@@ -125,12 +121,12 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Schedule/Command/CommandScheduleGet
   "schedule_id": "0x12",
   "schedule_id_block": "0x12",
   "properties1": {
-    "aid_ro_ctl": "0x05"
+    "aid_ro_ctl": "0x01"
   }
 }
 ```
 ### COMMAND_SCHEDULE_REPORT
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/Schedule/Report/CommandScheduleReport
@@ -143,26 +139,24 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Schedule/Report/CommandScheduleReport
   "schedule_id_block": "0x12",
   "start_year": "0x12",
   "properties1": {
-    "start_month": "0x05",
-    "aid_ro": "0x05"
+    "start_month": "0x01",
+    "aid_ro": "0x10"
   },
   "properties2": {
-    "start_day_of_month": "0x05",
-    "recurrence_mode": "0x05",
-    "aid_ro_ctl": "0x05"
+    "start_day_of_month": "0x01",
+    "recurrence_mode": "0x00",
+    "aid_ro_ctl": "0x80"
   },
   "properties3": {
-    "start_weekday": "0x05",
-    "reserved1": "0x05"
+    "start_weekday": "0x01"
   },
   "properties4": {
-    "start_hour": "0x05",
-    "duration_type": "0x05"
+    "start_hour": "0x01",
+    "duration_type": "0x20"
   },
   "properties5": {
-    "start_minute": "0x05",
-    "relative": "0x05",
-    "reserved2": "0x05"
+    "start_minute": "0x01",
+    "relative": "0x40"
   },
   "duration_byte": "0x2574",
   "reports_to_follow": "0x12",
@@ -172,8 +166,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Schedule/Report/CommandScheduleReport
       "cmd_length": "0x12",
       "cmd_byte": [
         "0x01",
-        "0x02",
-        "0x03"
+        "0x02"
       ]
     }
   ]
@@ -233,14 +226,14 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Schedule/Report/ScheduleStateReport
 {
   "number_of_supported_schedule_id": "0x12",
   "properties1": {
-    "override": "0x05",
-    "reports_to_follow": "0x05"
+    "override": "0x01",
+    "reports_to_follow": "0x02"
   },
   "vg1": [
     {
       "properties2": {
-        "active_id_1": "0x05",
-        "active_id_2": "0x05"
+        "active_id_1": "0x01",
+        "active_id_2": "0x01"
       }
     }
   ],
@@ -278,8 +271,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Schedule/Report/ScheduleSupportedCommand
       "supported_command_list_length": "0x12",
       "supported_command": [
         "0x01",
-        "0x02",
-        "0x03"
+        "0x02"
       ]
     }
   ]

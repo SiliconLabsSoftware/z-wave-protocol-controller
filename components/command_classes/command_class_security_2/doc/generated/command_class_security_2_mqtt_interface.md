@@ -20,8 +20,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Security2/Report/Security2CommandsSuppor
 {
   "command_class": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

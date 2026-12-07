@@ -88,7 +88,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Version/Command/VersionCapabilitiesGet
 { }
 ```
 ### VERSION_CAPABILITIES_REPORT
-                                                                                                                                                                                                  
+                                                                                                                                                                                
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/Version/Report/VersionCapabilitiesReport
@@ -98,10 +98,9 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Version/Report/VersionCapabilitiesReport
 ```json
 {
   "properties1": {
-    "version": "0x05",
-    "command_class": "0x05",
-    "z_wave_software": "0x05",
-    "reserved1": "0x05"
+    "version": "0x01",
+    "command_class": "0x02",
+    "z_wave_software": "0x04"
   }
 }
 ```

@@ -29,7 +29,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatFanState/Report/ThermostatFanS
 ```json
 {
   "level": {
-    "fan_operating_state": "0x05"
+    "fan_operating_state": "0x00"
   }
 }
 ```
