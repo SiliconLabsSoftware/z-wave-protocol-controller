@@ -46,8 +46,8 @@
       {% set inner_payload = {} %}
       {% for field in attribute.fields %}
         {% set param_name = utils.create_variable_name(field.name) %}
-        {% if param_name != "reserved" and param_name != "res" and param_name != "res1" and param_name != "res2" and param_name != "res3" %}
-          {% set _ = inner_payload.update({param_name: "0x05"}) %}
+        {% if utils.mqtt_doc_omit_packed_field(param_name) != "true" %}
+          {% set _ = inner_payload.update({param_name: utils.mqtt_doc_example_for_field(field, command.is_tx())}) %}
         {% endif %}
       {% endfor %}
       {% set _ = payload.update({attribute.name | lower: inner_payload}) %}
@@ -74,7 +74,7 @@
     {% elif attribute.type | lower == "variant" %}
       {% set param_name = utils.create_variable_name(attribute.name) %}
       {% if param_name != "reserved" and param_name != "res" and param_name != "res1" and param_name != "res2" and param_name != "res3" %}
-        {% set _ = payload.update({param_name: ["0x01", "0x02", "0x03"]}) %}
+        {% set _ = payload.update({param_name: utils.mqtt_doc_variant_example(command.params, attribute) | parse_json}) %}
       {% endif %}
     {% elif attribute.type | lower == "bit_24" %}
       {% set param_name = utils.create_variable_name(attribute.name) %}
@@ -103,15 +103,15 @@
             {% elif param.type | lower == "dword" %}
               {% set _ = vg_payload.update({param_name: "0x9382A5FB"}) %}
             {% elif param.type | lower == "variant" %}
-              {% set _ = vg_payload.update({param_name: ["0x01", "0x02", "0x03"]}) %}
+              {% set _ = vg_payload.update({param_name: utils.mqtt_doc_variant_example(attribute.params, param) | parse_json}) %}
             {% elif param.type | lower == "bit_24" %}
               {% set _ = vg_payload.update({param_name: "0x123"}) %}
             {% elif param.type | lower == "struct_byte" %}
               {% set inner_payload = {} %}
               {% for f in param.fields %}
                 {% set f_name = utils.create_variable_name(f.name) %}
-                {% if f_name != "reserved" and f_name != "res" and f_name != "res1" and f_name != "res2" and f_name != "res3" %}
-                  {% set _ = inner_payload.update({f_name: "0x05"}) %}
+                {% if utils.mqtt_doc_omit_packed_field(f_name) != "true" %}
+                  {% set _ = inner_payload.update({f_name: utils.mqtt_doc_example_for_field(f, false)}) %}
                 {% endif %}
               {% endfor %}
               {% set _ = vg_payload.update({param_name: inner_payload}) %}

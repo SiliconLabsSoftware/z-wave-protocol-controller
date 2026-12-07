@@ -296,3 +296,146 @@ default_flag
             {% endif %}
         {% endfor %}
 {% endmacro %}
+
+{# True when a packed-byte field should be left out of the MQTT example.
+   Drops reserved, and the short res / res1 / res2 / res3 names. #}
+{% macro mqtt_doc_omit_packed_field(param_name) -%}
+    {%- if param_name.startswith("reserved") or param_name in ["res", "res1", "res2", "res3"] -%}
+        true
+    {%- else -%}
+        false
+    {%- endif -%}
+{%- endmacro %}
+
+{# Integer mask from a packed field. Missing mask means the whole byte. #}
+{% macro mqtt_doc_mask_int(field) -%}
+    {%- set mask_text = field.mask | default("0xFF") -%}
+    {{- (mask_text | string | replace("0x", "") | replace("0X", "")) | int(base=16) -}}
+{%- endmacro %}
+
+{# Lowest bit that is set in mask. 0 when the mask is empty. #}
+{% macro mqtt_doc_lowest_set_bit(mask) -%}
+    {%- set found = namespace(bit = 0, seen = false) -%}
+    {%- for bit in range(8) -%}
+        {%- set bit_value = 2 ** bit -%}
+        {%- if not found.seen and ((mask // bit_value) % 2) == 1 -%}
+            {%- set found.bit = bit_value -%}
+            {%- set found.seen = true -%}
+        {%- endif -%}
+    {%- endfor -%}
+    {{- found.bit -}}
+{%- endmacro %}
+
+{# True when every set bit of value is also set in mask. #}
+{% macro mqtt_doc_value_fits_mask(value, mask) -%}
+    {%- set fits = namespace(ok = true) -%}
+    {%- for bit in range(8) -%}
+        {%- set bit_value = 2 ** bit -%}
+        {%- if ((value // bit_value) % 2) == 1 and ((mask // bit_value) % 2) == 0 -%}
+            {%- set fits.ok = false -%}
+        {%- endif -%}
+    {%- endfor -%}
+    {%- if fits.ok -%}
+        true
+    {%- else -%}
+        false
+    {%- endif -%}
+{%- endmacro %}
+
+{# Example string for one field inside a packed byte in the MQTT API docs.
+   as_report is false for commands and for fields inside a variant group:
+   those JSON values are the logical field (a flag is "0x01", size is "0x02").
+   as_report is true for a top-level report field. ZPC publishes that value
+   already shifted into its bits. A flag whose shifter is 0 is published as
+   its mask ("0x40"), not as "0x01". A shifted field is logical << shifter
+   (precision 1 with shifter 5 is "0x20").
+
+   Logical value, before that encoding:
+   1. Enum: first label that does not start with "not supported".
+      If every label is unsupported, 0.
+   2. size / size1 / size2 -> 2. scale* -> 0. precision* -> 1.
+   3. Any other field, including a one-bit flag, -> 1. #}
+{% macro mqtt_doc_example_for_field(field, as_report=false) -%}
+    {%- set param_name = create_variable_name(field.name) -%}
+    {%- set logical = namespace(value = 1) -%}
+    {%- set enum_items = field.enum_items | default([]) -%}
+    {%- if enum_items -%}
+        {# Stop at the first real enum value. A later value must not replace it. #}
+        {%- set chosen = namespace(id = "") -%}
+        {%- for item in enum_items -%}
+            {%- if chosen.id == "" -%}
+                {%- set label = (item.value or "") | lower -%}
+                {%- if not label.startswith("not supported") -%}
+                    {%- set chosen.id = item.id -%}
+                {%- endif -%}
+            {%- endif -%}
+        {%- endfor -%}
+        {%- if chosen.id != "" -%}
+            {%- set logical.value = (chosen.id | replace("0x", "") | replace("0X", "")) | int(base=16) -%}
+        {%- else -%}
+            {%- set logical.value = 0 -%}
+        {%- endif -%}
+    {%- elif param_name in ["size", "size1", "size2"] -%}
+        {%- set logical.value = 2 -%}
+    {%- elif param_name in ["scale", "scale1", "scale2"] -%}
+        {%- set logical.value = 0 -%}
+    {%- elif param_name in ["precision", "precision1", "precision2"] -%}
+        {%- set logical.value = 1 -%}
+    {%- else -%}
+        {%- set logical.value = 1 -%}
+    {%- endif -%}
+    {%- if as_report -%}
+        {%- set shifter = field.shifter | default(0, true) | int -%}
+        {%- if shifter > 0 -%}
+            {{- "0x%02X" | format(logical.value * (2 ** shifter)) -}}
+        {%- else -%}
+            {%- set mask = mqtt_doc_mask_int(field) | int -%}
+            {# 0 stays 0. A value that does not sit in the mask (a flag's "1") is replaced by the lowest set bit, which is the mask for a one-bit flag. #}
+            {%- if logical.value == 0 or mqtt_doc_value_fits_mask(logical.value, mask) == "true" -%}
+                {{- "0x%02X" | format(logical.value) -}}
+            {%- else -%}
+                {{- "0x%02X" | format(mqtt_doc_lowest_set_bit(mask) | int) -}}
+            {%- endif -%}
+        {%- endif -%}
+    {%- else -%}
+        {{- "0x%02X" | format(logical.value) -}}
+    {%- endif -%}
+{%- endmacro %}
+
+{# Example JSON array for a variable-length byte field in the MQTT API docs.
+   Result looks like ["0x01", "0x02"].
+
+   In the XML, <variant paramoffs="N"> means the length is stored in
+   parameter N. That parameter is a packed byte. The byte count is the
+   logical Size (size / size1 / size2), not the shifted text shown on a
+   report. paramoffs 255 means there is no length field. No length, or a
+   length of 0, uses 2 bytes. #}
+{% macro mqtt_doc_variant_example(params, attribute) -%}
+    {%- set variant_length = namespace(length = 2) -%}
+    {%- for variant_field in attribute.fields -%}
+        {# Offset 0 is a real parameter. Only a missing offset becomes none. #}
+        {%- set param_offset = variant_field.param_offset | default(none) -%}
+        {%- if param_offset is not none and param_offset != 255 -%}
+            {%- for size_param in params -%}
+                {%- if size_param.id == param_offset and (size_param.type | lower) == "struct_byte" -%}
+                    {%- for size_field in size_param.fields -%}
+                        {%- set size_field_name = create_variable_name(size_field.name) -%}
+                        {%- if size_field_name in ["size", "size1", "size2"] -%}
+                            {# false: length is the logical size, even when this command is a report. #}
+                            {%- set example_value = mqtt_doc_example_for_field(size_field, false) -%}
+                            {%- set variant_length.length = (example_value | replace("0x", "") | replace("0X", "")) | int(base=16) -%}
+                        {%- endif -%}
+                    {%- endfor -%}
+                {%- endif -%}
+            {%- endfor -%}
+        {%- endif -%}
+    {%- endfor -%}
+    {%- if variant_length.length < 1 -%}
+        {%- set variant_length.length = 2 -%}
+    {%- endif -%}
+    {%- set example_bytes = [] -%}
+    {%- for index in range(variant_length.length) -%}
+        {%- do example_bytes.append("0x%02X" | format(index + 1)) -%}
+    {%- endfor -%}
+    {{- example_bytes | as_json -}}
+{%- endmacro %}
