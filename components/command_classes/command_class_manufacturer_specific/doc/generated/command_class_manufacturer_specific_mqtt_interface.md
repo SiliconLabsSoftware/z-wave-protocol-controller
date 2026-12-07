@@ -46,7 +46,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ManufacturerSpecific/Command/DeviceSpeci
 ```json
 {
   "properties1": {
-    "device_id_type": "0x05"
+    "device_id_type": "0x00"
   }
 }
 ```
@@ -61,16 +61,15 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ManufacturerSpecific/Report/DeviceSpecif
 ```json
 {
   "properties1": {
-    "device_id_type": "0x05"
+    "device_id_type": "0x00"
   },
   "properties2": {
-    "device_id_data_length_indicator": "0x05",
-    "device_id_data_format": "0x05"
+    "device_id_data_length_indicator": "0x01",
+    "device_id_data_format": "0x00"
   },
   "device_id_data": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

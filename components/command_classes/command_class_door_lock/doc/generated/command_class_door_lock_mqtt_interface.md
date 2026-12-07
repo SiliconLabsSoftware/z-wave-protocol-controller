@@ -25,7 +25,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/DoorLock/Command/DoorLockConfigurationGe
 { }
 ```
 ### DOOR_LOCK_CONFIGURATION_REPORT
-                                                                                                                                                                                                                                                                                                                                                                                                                                                          
+                                                                                                                                                                                                                                                                                                                                                                                                                                        
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/DoorLock/Report/DoorLockConfigurationReport
@@ -36,22 +36,21 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/DoorLock/Report/DoorLockConfigurationRep
 {
   "operation_type": "0x01",
   "properties1": {
-    "inside_door_handles_enabled": "0x05",
-    "outside_door_handles_enabled": "0x05"
+    "inside_door_handles_enabled": "0x01",
+    "outside_door_handles_enabled": "0x10"
   },
   "lock_timeout_minutes": "0x12",
   "lock_timeout_seconds": "0x12",
   "auto_relock_time": "0x2574",
   "hold_and_release_time": "0x2574",
   "properties2": {
-    "ta": "0x05",
-    "btb": "0x05",
-    "reserved1": "0x05"
+    "ta": "0x01",
+    "btb": "0x02"
   }
 }
 ```
 ### DOOR_LOCK_CONFIGURATION_SET
-                                                                                                                                                                                                                                                                                                                                                                                                                                                          
+                                                                                                                                                                                                                                                                                                                                                                                                                                        
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/DoorLock/Command/DoorLockConfigurationSet
@@ -62,17 +61,16 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/DoorLock/Command/DoorLockConfigurationSe
 {
   "operation_type": "0x01",
   "properties1": {
-    "inside_door_handles_enabled": "0x05",
-    "outside_door_handles_enabled": "0x05"
+    "inside_door_handles_enabled": "0x01",
+    "outside_door_handles_enabled": "0x01"
   },
   "lock_timeout_minutes": "0x12",
   "lock_timeout_seconds": "0x12",
   "auto_relock_time": "0x2574",
   "hold_and_release_time": "0x2574",
   "properties2": {
-    "ta": "0x05",
-    "btb": "0x05",
-    "reserved1": "0x05"
+    "ta": "0x01",
+    "btb": "0x01"
   }
 }
 ```
@@ -99,8 +97,8 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/DoorLock/Report/DoorLockOperationReport
 {
   "current_door_lock_mode": "0x01",
   "properties1": {
-    "inside_door_handles_mode": "0x05",
-    "outside_door_handles_mode": "0x05"
+    "inside_door_handles_mode": "0x01",
+    "outside_door_handles_mode": "0x10"
   },
   "door_condition": "0x12",
   "remaining_lock_time_minutes": "0x12",
@@ -144,29 +142,27 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/DoorLock/Report/DoorLockCapabilitiesRepo
 ```json
 {
   "properties1": {
-    "supported_operation_type_bit_mask_length": "0x05"
+    "supported_operation_type_bit_mask_length": "0x01"
   },
   "supported_operation_type_bit_mask": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "supported_door_lock_mode_list_length": "0x12",
   "supported_door_lock_mode": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "properties2": {
-    "supported_inside_handle_modes_bitmask": "0x05",
-    "supported_outside_handle_modes_bitmask": "0x05"
+    "supported_inside_handle_modes_bitmask": "0x01",
+    "supported_outside_handle_modes_bitmask": "0x10"
   },
   "supported_door_components": "0x12",
   "properties3": {
-    "btbs": "0x05",
-    "tas": "0x05",
-    "hrs": "0x05",
-    "ars": "0x05"
+    "btbs": "0x01",
+    "tas": "0x02",
+    "hrs": "0x04",
+    "ars": "0x08"
   }
 }
 ```

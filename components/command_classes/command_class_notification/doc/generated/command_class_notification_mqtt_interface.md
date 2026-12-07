@@ -28,7 +28,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Notification/Command/NotificationGet
 }
 ```
 ### NOTIFICATION_REPORT
-                                                                                                                                                                                                                                                                                                                                                                                                                                            
+                                                                                                                                                                                                                                                                                                                                                                                                                          
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/Notification/Report/NotificationReport
@@ -43,14 +43,12 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Notification/Report/NotificationReport
   "notification_type": "0x01",
   "event": "0x12",
   "properties1": {
-    "event_parameters_length": "0x05",
-    "reserved2": "0x05",
-    "sequence": "0x05"
+    "event_parameters_length": "0x01",
+    "sequence": "0x80"
   },
   "event_parameter": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "sequence_number": "0x12"
 }
@@ -91,8 +89,8 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Notification/Report/NotificationSupporte
 ```json
 {
   "properties1": {
-    "number_of_bit_masks": "0x05",
-    "v1_alarm": "0x05"
+    "number_of_bit_masks": "0x01",
+    "v1_alarm": "0x80"
   }
 }
 ```
@@ -121,7 +119,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Notification/Report/EventSupportedReport
 {
   "notification_type": "0x01",
   "properties1": {
-    "number_of_bit_masks": "0x05"
+    "number_of_bit_masks": "0x01"
   }
 }
 ```

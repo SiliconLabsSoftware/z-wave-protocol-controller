@@ -37,7 +37,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Indicator/Report/IndicatorReport
 {
   "indicator_0_value": "0x12",
   "properties1": {
-    "indicator_object_count": "0x05"
+    "indicator_object_count": "0x01"
   },
   "vg1": [
     {
@@ -60,7 +60,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Indicator/Command/IndicatorSet
 {
   "indicator_0_value": "0x12",
   "properties1": {
-    "indicator_object_count": "0x05"
+    "indicator_object_count": "0x01"
   },
   "vg1": [
     {
@@ -97,7 +97,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Indicator/Report/IndicatorSupportedRepor
   "indicator_id": "0x01",
   "next_indicator_id": "0x01",
   "properties1": {
-    "property_supported_bit_mask_length": "0x05"
+    "property_supported_bit_mask_length": "0x01"
   }
 }
 ```
@@ -128,8 +128,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Indicator/Report/IndicatorDescriptionRep
   "description_length": "0x12",
   "description": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

@@ -53,12 +53,12 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Report/UserCapabilitiesRe
   "number_of_supported_user_unique_identifiers": "0x2574",
   "max_length_of_user_name": "0x12",
   "properties1": {
-    "ascii_encoding_support": "0x05",
-    "extended_ascii_encoding_support": "0x05",
-    "utf_16_encoding_support": "0x05",
-    "user_checksum_support": "0x05",
-    "all_users_checksum_support": "0x05",
-    "user_schedule_support": "0x05"
+    "ascii_encoding_support": "0x04",
+    "extended_ascii_encoding_support": "0x08",
+    "utf_16_encoding_support": "0x10",
+    "user_checksum_support": "0x20",
+    "all_users_checksum_support": "0x40",
+    "user_schedule_support": "0x80"
   },
   "supported_user_types_bit_mask_length": "0x12"
 }
@@ -75,7 +75,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Command/CredentialCapabil
 { }
 ```
 ### CREDENTIAL_CAPABILITIES_REPORT
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Report/CredentialCapabilitiesReport
@@ -85,9 +85,9 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Report/CredentialCapabili
 ```json
 {
   "properties1": {
-    "admin_code_deactivation_support": "0x05",
-    "admin_code_support": "0x05",
-    "credential_checksum_support": "0x05"
+    "admin_code_deactivation_support": "0x20",
+    "admin_code_support": "0x40",
+    "credential_checksum_support": "0x80"
   },
   "number_of_supported_credential_types": "0x12",
   "vg1 credential type": [
@@ -98,8 +98,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Report/CredentialCapabili
   "vg2 properties2 per credential type": [
     {
       "properties2": {
-        "reserved2": "0x05",
-        "cl_support": "0x05"
+        "cl_support": "0x01"
       }
     }
   ],
@@ -136,7 +135,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Report/CredentialCapabili
 }
 ```
 ### USER_SET
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Command/UserSet
@@ -146,25 +145,22 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Command/UserSet
 ```json
 {
   "properties1": {
-    "operation_type": "0x05"
+    "operation_type": "0x00"
   },
   "user_unique_identifier": "0x2574",
   "user_type": "0x01",
   "properties2": {
-    "user_active_state": "0x05",
-    "reserved2": "0x05"
+    "user_active_state": "0x01"
   },
   "credential_rule": "0x12",
   "expiring_timeout_minutes": "0x2574",
   "properties3": {
-    "user_name_encoding": "0x05",
-    "reserved3": "0x05"
+    "user_name_encoding": "0x00"
   },
   "user_name_length": "0x12",
   "user_name": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -182,7 +178,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Command/UserGet
 }
 ```
 ### USER_REPORT
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Report/UserReport
@@ -198,19 +194,17 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Report/UserReport
   "user_unique_identifier": "0x2574",
   "user_type": "0x01",
   "properties1": {
-    "user_active_state": "0x05"
+    "user_active_state": "0x01"
   },
   "credential_rule": "0x12",
   "expiring_timeout_minutes": "0x2574",
   "properties2": {
-    "user_name_encoding": "0x05",
-    "reserved2": "0x05"
+    "user_name_encoding": "0x00"
   },
   "user_name_length": "0x12",
   "user_name": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -228,13 +222,12 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Command/CredentialSet
   "credential_type": "0x01",
   "credential_slot": "0x2574",
   "properties1": {
-    "operation_type": "0x05"
+    "operation_type": "0x00"
   },
   "credential_length": "0x12",
   "credential_data": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -268,13 +261,12 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Report/CredentialReport
   "credential_type": "0x01",
   "credential_slot": "0x2574",
   "properties1": {
-    "crb": "0x05"
+    "crb": "0x80"
   },
   "credential_length": "0x12",
   "credential_data": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "credential_modifier_type": "0x01",
   "credential_modifier_node_id": "0x2574",
@@ -296,7 +288,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Command/CredentialLearnSt
   "credential_type": "0x01",
   "credential_slot": "0x2574",
   "properties1": {
-    "operation_type": "0x05"
+    "operation_type": "0x00"
   },
   "credential_learn_timeout": "0x12"
 }
@@ -449,12 +441,11 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Command/AdminPinCodeSet
 ```json
 {
   "properties1": {
-    "admin_pin_code_length": "0x05"
+    "admin_pin_code_length": "0x01"
   },
   "admin_code": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -480,13 +471,12 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCredential/Report/AdminPinCodeReport
 ```json
 {
   "properties1": {
-    "admin_pin_code_length": "0x05",
-    "admin_pin_code_operation_result": "0x05"
+    "admin_pin_code_length": "0x01",
+    "admin_pin_code_operation_result": "0x10"
   },
   "admin_code": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

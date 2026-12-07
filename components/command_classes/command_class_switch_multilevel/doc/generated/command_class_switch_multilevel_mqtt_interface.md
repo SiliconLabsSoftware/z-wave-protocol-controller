@@ -63,9 +63,9 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/SwitchMultilevel/Command/SwitchMultileve
 ```json
 {
   "properties1": {
-    "inc_dec": "0x05",
-    "ignore_start_level": "0x05",
-    "up_down": "0x05"
+    "inc_dec": "0x00",
+    "ignore_start_level": "0x01",
+    "up_down": "0x00"
   },
   "start_level": "0x12",
   "dimming_duration": "0x12",
@@ -95,7 +95,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/SwitchMultilevel/Command/SwitchMultileve
 { }
 ```
 ### SWITCH_MULTILEVEL_SUPPORTED_REPORT
-                                                                                                                                                                                                                              
+                                                                                                                                                                                          
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/SwitchMultilevel/Report/SwitchMultilevelSupportedReport
@@ -105,12 +105,10 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/SwitchMultilevel/Report/SwitchMultilevel
 ```json
 {
   "properties1": {
-    "primary_switch_type": "0x05",
-    "reserved1": "0x05"
+    "primary_switch_type": "0x01"
   },
   "properties2": {
-    "secondary_switch_type": "0x05",
-    "reserved2": "0x05"
+    "secondary_switch_type": "0x01"
   }
 }
 ```
