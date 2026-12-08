@@ -23,7 +23,7 @@ GENERATED_CC_NAV_END = "    # GENERATED_CC_NAV_END"
 
 # command_class_xxx/doc/generated/xxx.md -> command_class_xxx/xxx.md (for mqtt_interface.md)
 CC_DOC_PATTERN = re.compile(
-    r"command_class_([a-z0-9_]+)/doc/generated/(command_class_\1_mqtt_interface\.md)",
+    r"(?:\.\./)*command_class_([a-z0-9_]+)/doc/generated/(command_class_\1_mqtt_interface\.md)",
     re.IGNORECASE,
 )
 # generated/foo_mqtt_interface.md -> foo_mqtt_interface.md (flattened per-CC overview links)
