@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decrypt a ZPC encrypted security-keys dump (envelope).
+"""Decrypt a ZPC encrypted network keys dump (envelope).
 
 The ZPC seals its S2 network keys with an X25519 recipient public key and
 writes the envelope to disk as `<home_id>.bin`. This script decrypts that
@@ -11,13 +11,16 @@ files in the chosen directory named `<home_id>.yaml` and `<home_id>.txt`:
                     `<class_id>;<hex_key>;1`. The class id is `98` for the
                     S0 network key and `9F` for every S2 class.
 
+Both files are written mode 0600.
+
 By default, the outputs are written next to `--in`. Pass `--out <output_dir>`
 to write them into a specific directory (which must already exist).
 
-see `components/security/doc/security_keys_dump_mqtt_api.md` for details.
+see `components/network_keys_dump/doc/network_keys_dump_mqtt_api.md` for details.
 """
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -161,9 +164,22 @@ def main() -> int:
     yaml_path = out_dir / (home_id + ".yaml")
     txt_path = out_dir / (home_id + ".txt")
 
-    yaml_path.write_bytes(plaintext)
-    txt_path.write_bytes(zniffer)
+    write_private_bytes(yaml_path, plaintext)
+    write_private_bytes(txt_path, zniffer)
     return 0
+
+
+def write_private_bytes(path: Path, data: bytes) -> None:
+    """Create or replace path as mode 0600, ignoring the process umask."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        view = memoryview(data)
+        while view:
+            written = os.write(fd, view)
+            view = view[written:]
+    finally:
+        os.close(fd)
 
 
 if __name__ == "__main__":

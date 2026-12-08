@@ -82,7 +82,7 @@ nav:
     - Network Status: '!include ./components/network_monitor/mkdocs.yml'
     - Jamming Detection: '!include ./components/jamming_detection/mkdocs.yml'
     - OTA: '!include ./components/ota/mkdocs.yml'
-    - Security: '!include ./components/security/mkdocs.yml'
+    - Network Keys Dump: '!include ./components/network_keys_dump/mkdocs.yml'
   - Command Class Reference:
     - Overview: api/command_classes/mqtt_interface.md
     - Association & Routing:

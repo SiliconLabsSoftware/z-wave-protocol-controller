@@ -25,9 +25,9 @@ namespace
 namespace crypto
 {
 
-    sl_status_t Crypto::update_ctr_drbg(crypto::CtrDrbgContext &ctx, std::span<const uint8_t, crypto::aes_ctr_drbg_seed_size> data) const
+    sl_status_t Crypto::update_ctr_drbg(crypto::CtrDrbgContext &ctx, std::span<const uint8_t, crypto::aes_128_ctr_drbg_seed_size> data) const
     {
-        std::array<uint8_t, crypto::aes_ctr_drbg_seed_size> tmp {};
+        std::array<uint8_t, crypto::aes_128_ctr_drbg_seed_size> tmp {};
         const common::ScopedZeroize wipe_tmp(tmp.data(), sizeof(tmp));
 
         for (std::size_t offset = 0; offset < tmp.size(); offset += crypto::aes_block_size) {
@@ -44,15 +44,15 @@ namespace crypto
         }
 
         std::copy_n(tmp.begin(), ctx.key.size(), ctx.key.begin());
-        std::copy_n(tmp.begin() + crypto::aes_key_size, ctx.counter.size(), ctx.counter.begin());
+        std::copy_n(tmp.begin() + crypto::aes_128_key_size, ctx.counter.size(), ctx.counter.begin());
         return SL_STATUS_OK;
     }
 
-    sl_status_t Crypto::aes_ctr_drbg_init(crypto::CtrDrbgContext &ctx, std::span<const uint8_t, crypto::aes_ctr_drbg_seed_size> entropy_input, std::span<const uint8_t, crypto::aes_ctr_drbg_seed_size> pers_string) const
+    sl_status_t Crypto::aes_ctr_drbg_init(crypto::CtrDrbgContext &ctx, std::span<const uint8_t, crypto::aes_128_ctr_drbg_seed_size> entropy_input, std::span<const uint8_t, crypto::aes_128_ctr_drbg_seed_size> pers_string) const
     {
         crypto::CtrDrbgContext next_ctx = {};
         const common::ScopedZeroize wipe_context(&next_ctx, sizeof(next_ctx));
-        std::array<uint8_t, crypto::aes_ctr_drbg_seed_size> seed {};
+        std::array<uint8_t, crypto::aes_128_ctr_drbg_seed_size> seed {};
         const common::ScopedZeroize wipe_seed(seed.data(), sizeof(seed));
 
         for (std::size_t i = 0; i < seed.size(); ++i) {
@@ -79,7 +79,7 @@ namespace crypto
         static_assert(crypto::aes_ctr_drbg_output_size == crypto::aes_block_size);
         std::array<uint8_t, crypto::aes_ctr_drbg_output_size> generated {};
         const common::ScopedZeroize wipe_generated(generated.data(), sizeof(generated));
-        const std::array<uint8_t, crypto::aes_ctr_drbg_seed_size> provided_data {};
+        const std::array<uint8_t, crypto::aes_128_ctr_drbg_seed_size> provided_data {};
 
         increment(next_ctx.counter);
         sl_status_t status = aes_ecb_encrypt(next_ctx.key, next_ctx.counter, generated);

@@ -78,9 +78,9 @@ static char zpc_rf_region_config_description[512];
 #define ZPC_CONFIG_NCP_UPDATE             "zpc.ncp_update"
 #define ZPC_OTA_CACHE_PATH                "zpc.ota_cache_path"
 
-#define ZPC_SECURITY_KEYS_DUMP_ENABLE                "security.security_keys_dump_enable"
-#define ZPC_SECURITY_KEYS_DUMP_RECIPIENT_PUBKEY_PATH "security.security_keys_dump_recipient_pubkey_path"
-#define ZPC_SECURITY_KEYS_DUMP_OUTPUT_DIR            "security.security_keys_dump_output_dir"
+#define ZPC_NETWORK_KEYS_DUMP_ENABLE                "security.network_keys_dump_enable"
+#define ZPC_NETWORK_KEYS_DUMP_RECIPIENT_PUBKEY_PATH "security.network_keys_dump_recipient_pubkey_path"
+#define ZPC_NETWORK_KEYS_DUMP_OUTPUT_DIR            "security.network_keys_dump_output_dir"
 
 #define ZPC_BASIC_DEVICE_TYPE    "zpc.device_type.basic"
 #define ZPC_GENERIC_DEVICE_TYPE  "zpc.device_type.generic"
@@ -212,18 +212,18 @@ int zpc_config_init()
                              SPECIFIC_TYPE_NOT_USED);
     status |= config_add_string(ZPC_OTA_CACHE_PATH, "OTA cache path", DEFAULT_OTA_CACHE_PATH);
 
-    status |= config_add_bool(ZPC_SECURITY_KEYS_DUMP_ENABLE,
-                              "Master switch for the encrypted Security Keys Dump MQTT request. "
+    status |= config_add_bool(ZPC_NETWORK_KEYS_DUMP_ENABLE,
+                              "Master switch for the encrypted Network Keys Dump MQTT request. "
                               "Disabled by default. When enabled, the topic "
-                              "zpc/<home_id>/Network/DumpSecurityKeys becomes reachable and a "
+                              "zpc/<home_id>/Network/DumpNetworkKeys becomes reachable and a "
                               "recipient public key + output path must also be configured.",
                               false);
-    status |= config_add_string(ZPC_SECURITY_KEYS_DUMP_RECIPIENT_PUBKEY_PATH,
+    status |= config_add_string(ZPC_NETWORK_KEYS_DUMP_RECIPIENT_PUBKEY_PATH,
                                 "Path to a PEM-encoded X25519 public key. The dump file is "
                                 "encrypted to this key.",
                                 "");
-    status |= config_add_string(ZPC_SECURITY_KEYS_DUMP_OUTPUT_DIR,
-                                "Destination directory for the encrypted security keys dump "
+    status |= config_add_string(ZPC_NETWORK_KEYS_DUMP_OUTPUT_DIR,
+                                "Destination directory for the encrypted network keys dump "
                                 "file. The file basename is always <home_id>.bin and is "
                                 "written with mode 0600.",
                                 "");
@@ -328,9 +328,9 @@ sl_status_t zpc_config_fixt_setup()
 
     status |= config_get_as_string(ZPC_OTA_CACHE_PATH, &config.ota_cache_path);
 
-    status |= config_get_as_bool(ZPC_SECURITY_KEYS_DUMP_ENABLE, &config.security_keys_dump_enable);
-    status |= config_get_as_string(ZPC_SECURITY_KEYS_DUMP_RECIPIENT_PUBKEY_PATH, &config.security_keys_dump_recipient_pubkey_path);
-    status |= config_get_as_string(ZPC_SECURITY_KEYS_DUMP_OUTPUT_DIR, &config.security_keys_dump_output_dir);
+    status |= config_get_as_bool(ZPC_NETWORK_KEYS_DUMP_ENABLE, &config.network_keys_dump_enable);
+    status |= config_get_as_string(ZPC_NETWORK_KEYS_DUMP_RECIPIENT_PUBKEY_PATH, &config.network_keys_dump_recipient_pubkey_path);
+    status |= config_get_as_string(ZPC_NETWORK_KEYS_DUMP_OUTPUT_DIR, &config.network_keys_dump_output_dir);
 
     return status == CONFIG_STATUS_OK ? SL_STATUS_OK : SL_STATUS_FAIL;
 }

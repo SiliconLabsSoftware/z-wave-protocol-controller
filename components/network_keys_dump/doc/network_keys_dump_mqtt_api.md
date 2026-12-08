@@ -1,15 +1,15 @@
-# Security Keys Dump MQTT API
+# Network Keys Dump MQTT API
 
-On request, ZPC seals its currently-assigned S2 (and S0, if any) keys with a given X25519 recipient public key and writes the envelope to a configured path. The report carries only a status code and no key material is exposed to the broker.
+On request, ZPC seals its currently-assigned S2 (and S0, if any) keys with a given X25519 recipient public key and writes the envelope to a configured path. The report carries a status and, on failure, a reason. It exposes no key material.
 
-The feature is disabled by default. To enable, set `security.security_keys_dump_enable: true` and configure a recipient public key + output path (see [Setup](#setup)).
+The feature is disabled by default. To enable, set `security.network_keys_dump_enable: true` and configure a recipient public key + output path (see [Setup](#setup)).
 
 ## Topics
 
 | Type            | Topic                                           |
 |-----------------|-------------------------------------------------|
-| Request         | `zpc/<home_id>/Network/DumpSecurityKeys`        |
-| Report          | `zpc/<home_id>/Network/DumpSecurityKeys/Report` |
+| Request         | `zpc/<home_id>/Network/DumpNetworkKeys`        |
+| Report          | `zpc/<home_id>/Network/DumpNetworkKeys/Report` |
 
 ## Request payload
 
@@ -17,21 +17,33 @@ The request body is empty.
 
 ## Report payload
 
+Success:
+
 ```json
-{ "status": <status_code> }
+{"status": "success"}
 ```
 
-| `status` | Name                | Meaning                                                                                  |
-|---------:|---------------------|------------------------------------------------------------------------------------------|
-| `0`      | ok                  | Encrypted dump written to `<security_keys_dump_output_dir>/<home_id>.bin`.               |
-| `1`      | feature_disabled    | `security_keys_dump_enable` is false.                                                    |
-| `2`      | missing_config      | `security_keys_dump_recipient_pubkey_path` or `security_keys_dump_output_dir` is empty.                                        |
-| `3`      | pubkey_load_failed  | PEM file missing, unreadable, or not an X25519 public key.                               |
-| `4`      | collect_failed      | Internal: keystore extraction failed.                                                    |
-| `5`      | seal_failed         | Internal: OpenSSL sealing failed.                                                        |
-| `6`      | file_write_failed   | Output-path validation or I/O failed (see ZPC log).                                      |
+Failure:
 
-The report never contains key material, fingerprints or path information.
+```json
+{"status": "fail", "reason": "missing_config"}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `status` | string | `"success"` or `"fail"`. |
+| `reason` | string | Present only when `status` is `"fail"`. |
+
+| Reason | Meaning |
+|---|---|
+| `"feature_disabled"` | `network_keys_dump_enable` is false, or no configuration is loaded. |
+| `"missing_config"` | `network_keys_dump_recipient_pubkey_path` or `network_keys_dump_output_dir` is empty. |
+| `"pubkey_load_failed"` | PEM file missing, unreadable, or not an X25519 public key. |
+| `"collect_failed"` | Keystore extraction failed. |
+| `"seal_failed"` | Sealing failed. |
+| `"file_write_failed"` | Output-path validation or I/O failed. See the ZPC log. |
+
+The report never contains key material, fingerprints, or path information.
 
 ## Setup
 
@@ -52,42 +64,42 @@ Place `recipient_pub_key.pem` to a location on ZPC (e.g., `/etc/zpc/recipient_pu
 
 ```yaml
 security:
-  security_keys_dump_enable: true
-  security_keys_dump_recipient_pubkey_path: /etc/zpc/recipient_pub_key.pem
-  security_keys_dump_output_dir: /var/lib/zpc/dumps
+  network_keys_dump_enable: true
+  network_keys_dump_recipient_pubkey_path: /etc/zpc/recipient_pub_key.pem
+  network_keys_dump_output_dir: /var/lib/zpc/dumps
 ```
 
-The encrypted dump file is always named `<home_id>.bin` inside `security_keys_dump_output_dir`, where `<home_id>` is the controller's Z-Wave Home ID as 8 uppercase hex characters. ZPC auto-creates any missing parent directories with mode `0700`. If a parent directory already exists, it is left as-is but must not be world-writable or a symlink (ZPC refuses to write into such a directory).
+The encrypted dump file is always named `<home_id>.bin` inside `network_keys_dump_output_dir`, where `<home_id>` is the controller's Z-Wave Home ID as 8 uppercase hex characters. ZPC auto-creates any missing parent directories with mode `0700`. If a parent directory already exists, it is left as-is but must not be world-writable or a symlink (ZPC refuses to write into such a directory).
 
 ### 4. Restart ZPC
 
 Restart ZPC to apply the configuration.
 
-### 5. Send a request to dump the security keys
+### 5. Send a request to dump the network keys
 
 Discover `home_id` and request the dump (steps 5–6) with:
 
 ```bash
-python3 scripts/request_security_keys_dump.py --config example_dev_config.yaml \
-  --output-dir security_keys_dump/dumps
+python3 scripts/request_network_keys_dump.py --config example_dev_config.yaml \
+  --output-dir network_keys_dump/dumps
 ```
 
-Install dependencies once: `pip3 install -r scripts/requirements-security-keys-dump.txt`.
+Install dependencies once: `pip3 install -r scripts/requirements-network-keys-dump.txt`.
 
 Alternatively, if you already know `<home_id>`:
 
 ```bash
-mosquitto_pub -t 'zpc/<home_id>/Network/DumpSecurityKeys' -m '{}'
+mosquitto_pub -t 'zpc/<home_id>/Network/DumpNetworkKeys' -m '{}'
 ```
 
 ### 6. Verify the dump
 
-The report should contain the status code `0`.
+The report `status` is `"success"`.
 
 ### 7. Decrypt the dump
 
 ```bash
-python3 scripts/decrypt_security_keys_dump.py --priv <path_to_recipient_priv_key.pem> --in <home_id>.bin --out <output_dir>
+python3 scripts/decrypt_network_keys_dump.py --priv <path_to_recipient_priv_key.pem> --in <home_id>.bin --out <output_dir>
 ```
 
 Two files are generated, named `<home_id>.yaml` and `<home_id>.txt`. By default, they go next to `--in`. Pass `--out <output_dir>` to write them into a specific directory (which must already exist).

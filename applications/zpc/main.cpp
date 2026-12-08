@@ -73,7 +73,7 @@ extern "C" {
 // Initialization builder (must come after log.h and LOG_TAG definition)
 #include "init_builder.hpp"
 #include "discovery_mqtt_api.hpp"
-#include "security_keys_dump_mqtt_api.hpp"
+#include "network_keys_dump_mqtt_api.hpp"
 #include "jamming_detection.hpp"
 
 /**
@@ -285,10 +285,10 @@ int main(int argc, char **argv)
       .add(std::make_unique<zwave_command_class::DiscoveryMqttApi>())
 
       /**
-       * Initialize Security Keys Dump MQTT API.
-       * Disabled by default; see components/security/doc for details.
+       * Initialize Network Keys Dump MQTT API.
+       * Disabled by default; see components/network_keys_dump/doc for details.
        */
-      .add(std::make_unique<zwave_command_class::SecurityKeysDumpMqttApi>())
+      .add(std::make_unique<zwave_command_class::NetworkKeysDumpMqttApi>(network_keys_dump::default_network_keys_dump()))
 
       /**
        * Initialize Jamming Detection.

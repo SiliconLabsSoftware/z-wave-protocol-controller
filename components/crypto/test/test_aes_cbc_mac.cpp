@@ -58,7 +58,7 @@ namespace
         uint8_t calculated_mac[16];
 
         ASSERT_EQ(SL_STATUS_OK,
-                  crypto::default_crypto().aes_cbc_mac(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size),
+                  crypto::default_crypto().aes_cbc_mac(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size),
                                                        std::span<const uint8_t, crypto::aes_block_size>(iv, crypto::aes_block_size),
                                                        std::span<const uint8_t>(message, message_len),
                                                        std::span<uint8_t, crypto::aes_block_size>(calculated_mac, crypto::aes_block_size)));
@@ -83,8 +83,9 @@ namespace
             for (size_t i = 0; i < crypto::aes_block_size; i++) {
                 input[i] = static_cast<uint8_t>(message[off + i] ^ chain[i]);
             }
-            ASSERT_EQ(SL_STATUS_OK,
-                      crypto::default_crypto().aes_ecb_encrypt(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size), std::span<const uint8_t, crypto::aes_block_size>(input, crypto::aes_block_size), std::span<uint8_t, crypto::aes_block_size>(chain, crypto::aes_block_size)));
+            ASSERT_EQ(
+              SL_STATUS_OK,
+              crypto::default_crypto().aes_ecb_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size), std::span<const uint8_t, crypto::aes_block_size>(input, crypto::aes_block_size), std::span<uint8_t, crypto::aes_block_size>(chain, crypto::aes_block_size)));
         }
         memcpy(mac_out, chain, crypto::aes_block_size);
     }
@@ -96,8 +97,9 @@ TEST_F(AesCbcMac, S0EmptyMessageEqualsAesEcbOfIv)
     uint8_t ecb_out[16];
 
     AssertS0CbcMac(nist_key_128, nist_iv, nullptr, 0, expected_mac);
-    ASSERT_EQ(SL_STATUS_OK,
-              crypto::default_crypto().aes_ecb_encrypt(std::span<const uint8_t, crypto::aes_key_size>(nist_key_128, crypto::aes_key_size), std::span<const uint8_t, crypto::aes_block_size>(nist_iv, crypto::aes_block_size), std::span<uint8_t, crypto::aes_block_size>(ecb_out, crypto::aes_block_size)));
+    ASSERT_EQ(
+      SL_STATUS_OK,
+      crypto::default_crypto().aes_ecb_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(nist_key_128, crypto::aes_128_key_size), std::span<const uint8_t, crypto::aes_block_size>(nist_iv, crypto::aes_block_size), std::span<uint8_t, crypto::aes_block_size>(ecb_out, crypto::aes_block_size)));
     ExpectBytesEq(expected_mac, ecb_out, 16);
 }
 
@@ -135,7 +137,7 @@ TEST_F(AesCbcMac, S0MessageEncapsulationAuthData)
 
 TEST_F(AesCbcMac, CppApi)
 {
-    std::array<uint8_t, crypto::aes_key_size> key {};
+    std::array<uint8_t, crypto::aes_128_key_size> key {};
     memcpy(key.data(), nist_key_128, sizeof(key));
     std::array<uint8_t, crypto::aes_block_size> iv {};
     memcpy(iv.data(), s0_auth_iv, sizeof(iv));
@@ -180,7 +182,7 @@ TEST_F(AesCbcMac, S0MaxPayloadLength255)
     ComputeS0CbcMacReference(nist_key_128, nist_iv, data, UINT8_MAX, expected_mac);
 
     ASSERT_EQ(SL_STATUS_OK,
-              crypto::default_crypto().aes_cbc_mac(std::span<const uint8_t, crypto::aes_key_size>(nist_key_128, crypto::aes_key_size),
+              crypto::default_crypto().aes_cbc_mac(std::span<const uint8_t, crypto::aes_128_key_size>(nist_key_128, crypto::aes_128_key_size),
                                                    std::span<const uint8_t, crypto::aes_block_size>(nist_iv, crypto::aes_block_size),
                                                    std::span<const uint8_t>(data, UINT8_MAX),
                                                    std::span<uint8_t, crypto::aes_block_size>(calculated_mac, crypto::aes_block_size)));
@@ -189,7 +191,7 @@ TEST_F(AesCbcMac, S0MaxPayloadLength255)
 
 TEST_F(AesCbcMac, CppApiMaxPayloadLength255)
 {
-    std::array<uint8_t, crypto::aes_key_size> key {};
+    std::array<uint8_t, crypto::aes_128_key_size> key {};
     memcpy(key.data(), nist_key_128, sizeof(key));
     std::array<uint8_t, crypto::aes_block_size> iv {};
     memcpy(iv.data(), nist_iv, sizeof(iv));
@@ -203,7 +205,7 @@ TEST_F(AesCbcMac, CppApiMaxPayloadLength255)
 
     ComputeS0CbcMacReference(nist_key_128, nist_iv, data.data(), UINT8_MAX, expected_mac);
     ASSERT_EQ(SL_STATUS_OK,
-              crypto::default_crypto().aes_cbc_mac(std::span<const uint8_t, crypto::aes_key_size>(nist_key_128, crypto::aes_key_size),
+              crypto::default_crypto().aes_cbc_mac(std::span<const uint8_t, crypto::aes_128_key_size>(nist_key_128, crypto::aes_128_key_size),
                                                    std::span<const uint8_t, crypto::aes_block_size>(nist_iv, crypto::aes_block_size),
                                                    std::span<const uint8_t>(data.data(), UINT8_MAX),
                                                    std::span<uint8_t, crypto::aes_block_size>(calculated_mac, crypto::aes_block_size)));
@@ -236,7 +238,7 @@ TEST_F(AesCbcMacInjection, RejectsIncompleteOutputAndReleasesKey)
     const auto original_output = output;
     ::testing::InSequence sequence;
     EXPECT_CALL(mock, crypto_init()).WillOnce(Return(PSA_SUCCESS));
-    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_CBC_NO_PADDING, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
+    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_CBC_NO_PADDING, SameBuffer(std::span(key)), _, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
     EXPECT_CALL(mock, cipher_encrypt_setup(_, 42, PSA_ALG_CBC_NO_PADDING)).WillOnce(Return(PSA_SUCCESS));
     EXPECT_CALL(mock, cipher_set_iv(_, ::testing::SizeIs(crypto::aes_block_size))).WillOnce(Return(PSA_SUCCESS));
     EXPECT_CALL(mock, cipher_update(_, _, _, _)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(0), Return(PSA_SUCCESS)));
@@ -250,7 +252,7 @@ TEST_F(AesCbcMacInjection, RejectsIncompleteOutputAndReleasesKey)
 TEST_F(AesCbcMacInjection, RetainsLastBlockWhenPsaBuffersOutput)
 {
     ::testing::InSequence sequence;
-    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_CBC_NO_PADDING, _, _, PSA_KEY_TYPE_AES, crypto::aes_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
+    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_CBC_NO_PADDING, _, _, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
     EXPECT_CALL(mock, cipher_encrypt_setup(_, 42, PSA_ALG_CBC_NO_PADDING)).WillOnce(Return(PSA_SUCCESS));
     EXPECT_CALL(mock, cipher_set_iv(_, ::testing::Each(0))).WillOnce(Return(PSA_SUCCESS));
     EXPECT_CALL(mock, cipher_update(_, SameBuffer(std::span(input)), _, _)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(0), Return(PSA_SUCCESS)));
@@ -275,7 +277,7 @@ TEST_P(AesCbcMacInvalidOutputLength, RejectsInvalidUpdateLengthWithoutChangingMa
     output.fill(0xa5);
     const auto original = output;
     ::testing::InSequence sequence;
-    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_CBC_NO_PADDING, _, _, PSA_KEY_TYPE_AES, crypto::aes_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
+    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_CBC_NO_PADDING, _, _, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(42), Return(PSA_SUCCESS)));
     EXPECT_CALL(mock, cipher_encrypt_setup(_, 42, PSA_ALG_CBC_NO_PADDING)).WillOnce(Return(PSA_SUCCESS));
     EXPECT_CALL(mock, cipher_set_iv(_, _)).WillOnce(Return(PSA_SUCCESS));
     EXPECT_CALL(mock, cipher_update(_, _, _, _)).WillOnce(::testing::DoAll(::testing::SetArgReferee<3>(GetParam()), Return(PSA_SUCCESS)));
@@ -298,7 +300,7 @@ TEST_P(AesCbcMacStreamingFailure, PreservesMacAndReleasesResourcesAfterPartialPr
     output.fill(0xa5);
     const auto original = output;
     ::testing::InSequence sequence;
-    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_CBC_NO_PADDING, _, _, PSA_KEY_TYPE_AES, crypto::aes_key_bits)).WillOnce(Invoke(&real_psa_wrappers, &crypto::PsaWrappers::import_key));
+    EXPECT_CALL(mock, import_key(PSA_KEY_USAGE_ENCRYPT, PSA_ALG_CBC_NO_PADDING, _, _, PSA_KEY_TYPE_AES, crypto::aes_128_key_bits)).WillOnce(Invoke(&real_psa_wrappers, &crypto::PsaWrappers::import_key));
     EXPECT_CALL(mock, cipher_encrypt_setup(_, _, PSA_ALG_CBC_NO_PADDING)).WillOnce(Invoke(&real_psa_wrappers, &crypto::PsaWrappers::cipher_encrypt_setup));
     EXPECT_CALL(mock, cipher_set_iv(_, _)).WillOnce(Invoke(&real_psa_wrappers, &crypto::PsaWrappers::cipher_set_iv));
     EXPECT_CALL(mock, cipher_update(_, _, _, _)).Times(successful_updates).WillRepeatedly(Invoke(&real_psa_wrappers, &crypto::PsaWrappers::cipher_update));

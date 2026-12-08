@@ -30,6 +30,19 @@ namespace crypto
             psa_status_t mac_compute(psa_key_id_t key_id, psa_algorithm_t algorithm, std::span<const uint8_t> input, std::span<uint8_t> mac, size_t &mac_length) override;
 
             psa_status_t generate_random(std::span<uint8_t> output) override;
+
+            psa_status_t hash_compute(psa_algorithm_t algorithm, std::span<const uint8_t> input, std::span<uint8_t> hash, size_t &hash_length) override;
+            psa_status_t key_derivation_setup(psa_key_derivation_operation_t &operation, psa_algorithm_t algorithm) override;
+            psa_status_t key_derivation_input_bytes(psa_key_derivation_operation_t &operation, psa_key_derivation_step_t step, std::span<const uint8_t> data) override;
+            psa_status_t key_derivation_output_bytes(psa_key_derivation_operation_t &operation, std::span<uint8_t> output, size_t &output_length) override;
+            psa_status_t key_derivation_abort(psa_key_derivation_operation_t &operation) override;
+
+            void pk_init(mbedtls_pk_context &ctx) override;
+            void pk_free(mbedtls_pk_context &ctx) override;
+            int pk_parse_public_key(mbedtls_pk_context &ctx, std::span<const uint8_t> key) override;
+            psa_key_type_t pk_get_key_type(const mbedtls_pk_context &ctx) override;
+            size_t pk_get_bitlen(const mbedtls_pk_context &ctx) override;
+            int pk_write_pubkey_psa(const mbedtls_pk_context &ctx, std::span<uint8_t> output, size_t &output_length) override;
     };
 
 }  // namespace crypto

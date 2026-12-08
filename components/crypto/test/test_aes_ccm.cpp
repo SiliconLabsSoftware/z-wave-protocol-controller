@@ -46,7 +46,7 @@ TEST_F(AesCcm, NistExample1)
     size_t plaintext_len;
 
     ASSERT_EQ(SL_STATUS_OK,
-              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size),
+              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size),
                                                        6,
                                                        std::span<const uint8_t>(nonce, sizeof(nonce)),
                                                        std::span<const uint8_t>(aad, sizeof(aad)),
@@ -57,7 +57,7 @@ TEST_F(AesCcm, NistExample1)
     ExpectBytesEq(expected, ciphertext, ciphertext_len);
 
     ASSERT_EQ(SL_STATUS_OK,
-              crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size),
+              crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size),
                                                        6,
                                                        std::span<const uint8_t>(nonce, sizeof(nonce)),
                                                        std::span<const uint8_t>(aad, sizeof(aad)),
@@ -89,7 +89,7 @@ TEST_F(AesCcm, S2RoundtripPayloadLengths)
         }
 
         ASSERT_EQ(SL_STATUS_OK,
-                  crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size),
+                  crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size),
                                                            S2_CCM_TAG_LEN,
                                                            std::span<const uint8_t>(nonce, S2_CCM_NONCE_LEN),
                                                            std::span<const uint8_t>(aad, sizeof(aad)),
@@ -99,7 +99,7 @@ TEST_F(AesCcm, S2RoundtripPayloadLengths)
         ASSERT_EQ(pt_len + S2_CCM_TAG_LEN, ct_len);
 
         ASSERT_EQ(SL_STATUS_OK,
-                  crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size),
+                  crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size),
                                                            S2_CCM_TAG_LEN,
                                                            std::span<const uint8_t>(nonce, S2_CCM_NONCE_LEN),
                                                            std::span<const uint8_t>(aad, sizeof(aad)),
@@ -133,7 +133,7 @@ TEST_F(AesCcm, S2HandfulAadLengths)
         }
 
         ASSERT_EQ(SL_STATUS_OK,
-                  crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size),
+                  crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size),
                                                            S2_CCM_TAG_LEN,
                                                            std::span<const uint8_t>(nonce, S2_CCM_NONCE_LEN),
                                                            std::span<const uint8_t>(aad.data(), aad_len),
@@ -143,7 +143,7 @@ TEST_F(AesCcm, S2HandfulAadLengths)
         ASSERT_EQ(pt_len + S2_CCM_TAG_LEN, ct_len);
 
         ASSERT_EQ(SL_STATUS_OK,
-                  crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size),
+                  crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size),
                                                            S2_CCM_TAG_LEN,
                                                            std::span<const uint8_t>(nonce, S2_CCM_NONCE_LEN),
                                                            std::span<const uint8_t>(aad.data(), aad_len),
@@ -167,7 +167,7 @@ TEST_F(AesCcm, DecryptAuthFailure)
     sl_status_t status;
 
     ASSERT_EQ(SL_STATUS_OK,
-              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size),
+              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size),
                                                        S2_CCM_TAG_LEN,
                                                        std::span<const uint8_t>(nonce, S2_CCM_NONCE_LEN),
                                                        std::span<const uint8_t>(aad, sizeof(aad)),
@@ -177,7 +177,7 @@ TEST_F(AesCcm, DecryptAuthFailure)
 
     buffer[ct_len - 1] ^= 0x01U;
 
-    status = crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_key_size>(key, crypto::aes_key_size),
+    status = crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key, crypto::aes_128_key_size),
                                                       S2_CCM_TAG_LEN,
                                                       std::span<const uint8_t>(nonce, S2_CCM_NONCE_LEN),
                                                       std::span<const uint8_t>(aad, sizeof(aad)),
@@ -190,11 +190,11 @@ TEST_F(AesCcm, DecryptAuthFailure)
 
 TEST_F(AesCcm, EncryptDecryptCppApi)
 {
-    const std::array<uint8_t, crypto::aes_key_size> key = {0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f};
-    const uint8_t nonce[]                               = {0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17};
-    const uint8_t aad[]                                 = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f};
-    const uint8_t plaintext[]                           = {0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f};
-    const uint8_t expected[]                            = {0xd2, 0xa1, 0xf0, 0xe0, 0x51, 0xea, 0x5f, 0x62, 0x08, 0x1a, 0x77, 0x92, 0x07, 0x3d, 0x59, 0x3d, 0x1f, 0xc6, 0x4f, 0xbf, 0xac, 0xcd};
+    const std::array<uint8_t, crypto::aes_128_key_size> key = {0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f};
+    const uint8_t nonce[]                                   = {0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17};
+    const uint8_t aad[]                                     = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f};
+    const uint8_t plaintext[]                               = {0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f};
+    const uint8_t expected[]                                = {0xd2, 0xa1, 0xf0, 0xe0, 0x51, 0xea, 0x5f, 0x62, 0x08, 0x1a, 0x77, 0x92, 0x07, 0x3d, 0x59, 0x3d, 0x1f, 0xc6, 0x4f, 0xbf, 0xac, 0xcd};
     std::array<uint8_t, 32> ciphertext {};
     size_t ciphertext_len = 0;
 
@@ -211,7 +211,7 @@ TEST_F(AesCcm, EncryptDecryptCppApi)
 
 TEST_F(AesCcm, RejectsInvalidNonceAndTagLengths)
 {
-    const std::array<uint8_t, crypto::aes_key_size> key {};
+    const std::array<uint8_t, crypto::aes_128_key_size> key {};
     const std::array<uint8_t, 14> nonce {};
     const std::array<uint8_t, 1> plaintext {0x42};
     std::array<uint8_t, 32> ciphertext {};
@@ -224,7 +224,7 @@ TEST_F(AesCcm, RejectsInvalidNonceAndTagLengths)
     for (const auto &[nonce_len, tag_len]: invalid) {
         SCOPED_TRACE(::testing::Message() << "nonce=" << nonce_len << " tag=" << tag_len);
         EXPECT_EQ(SL_STATUS_INVALID_PARAMETER,
-                  crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_key_size>(key.data(), crypto::aes_key_size),
+                  crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key.data(), crypto::aes_128_key_size),
                                                            tag_len,
                                                            std::span<const uint8_t>(nonce.data(), nonce_len),
                                                            std::span<const uint8_t> {},
@@ -232,7 +232,7 @@ TEST_F(AesCcm, RejectsInvalidNonceAndTagLengths)
                                                            std::span<uint8_t>(ciphertext.data(), ciphertext.size()),
                                                            ciphertext_len));
         EXPECT_EQ(SL_STATUS_INVALID_PARAMETER,
-                  crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_key_size>(key.data(), crypto::aes_key_size),
+                  crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key.data(), crypto::aes_128_key_size),
                                                            tag_len,
                                                            std::span<const uint8_t>(nonce.data(), nonce_len),
                                                            std::span<const uint8_t> {},
@@ -241,7 +241,7 @@ TEST_F(AesCcm, RejectsInvalidNonceAndTagLengths)
                                                            ciphertext_len));
     }
     EXPECT_EQ(SL_STATUS_OK,
-              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_key_size>(key.data(), crypto::aes_key_size),
+              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key.data(), crypto::aes_128_key_size),
                                                        8,
                                                        std::span<const uint8_t>(nonce.data(), 13),
                                                        std::span<const uint8_t> {},
@@ -253,13 +253,13 @@ TEST_F(AesCcm, RejectsInvalidNonceAndTagLengths)
 
 TEST_F(AesCcm, RejectsUndersizedOutputBuffers)
 {
-    const std::array<uint8_t, crypto::aes_key_size> key {};
+    const std::array<uint8_t, crypto::aes_128_key_size> key {};
     const std::array<uint8_t, S2_CCM_NONCE_LEN> nonce {};
     const std::array<uint8_t, 2> plaintext {0x42, 0x24};
     std::array<uint8_t, 10> ciphertext {};
     size_t length = 0;
     EXPECT_EQ(SL_STATUS_WOULD_OVERFLOW,
-              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_key_size>(key.data(), crypto::aes_key_size),
+              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key.data(), crypto::aes_128_key_size),
                                                        8,
                                                        std::span<const uint8_t>(nonce.data(), nonce.size()),
                                                        std::span<const uint8_t> {},
@@ -268,7 +268,7 @@ TEST_F(AesCcm, RejectsUndersizedOutputBuffers)
                                                        length));
     EXPECT_EQ(0U, length);
     ASSERT_EQ(SL_STATUS_OK,
-              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_key_size>(key.data(), crypto::aes_key_size),
+              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key.data(), crypto::aes_128_key_size),
                                                        8,
                                                        std::span<const uint8_t>(nonce.data(), nonce.size()),
                                                        std::span<const uint8_t> {},
@@ -278,7 +278,7 @@ TEST_F(AesCcm, RejectsUndersizedOutputBuffers)
     ASSERT_EQ(ciphertext.size(), length);
     std::array<uint8_t, 2> recovered {};
     EXPECT_EQ(SL_STATUS_WOULD_OVERFLOW,
-              crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_key_size>(key.data(), crypto::aes_key_size),
+              crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key.data(), crypto::aes_128_key_size),
                                                        8,
                                                        std::span<const uint8_t>(nonce.data(), nonce.size()),
                                                        std::span<const uint8_t> {},
@@ -287,7 +287,7 @@ TEST_F(AesCcm, RejectsUndersizedOutputBuffers)
                                                        length));
     EXPECT_EQ(0U, length);
     ASSERT_EQ(SL_STATUS_OK,
-              crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_key_size>(key.data(), crypto::aes_key_size),
+              crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key.data(), crypto::aes_128_key_size),
                                                        8,
                                                        std::span<const uint8_t>(nonce.data(), nonce.size()),
                                                        std::span<const uint8_t> {},
@@ -300,14 +300,14 @@ TEST_F(AesCcm, RejectsUndersizedOutputBuffers)
 
 TEST_F(AesCcm, AuthenticatesNonceAadCiphertextAndKey)
 {
-    const std::array<uint8_t, crypto::aes_key_size> key {};
+    const std::array<uint8_t, crypto::aes_128_key_size> key {};
     const std::array<uint8_t, S2_CCM_NONCE_LEN> nonce {};
     const std::array<uint8_t, 2> aad {0x01, 0x02};
     const std::array<uint8_t, 2> plaintext {0x42, 0x24};
     std::array<uint8_t, 10> ciphertext {};
     size_t length = 0;
     ASSERT_EQ(SL_STATUS_OK,
-              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_key_size>(key.data(), crypto::aes_key_size),
+              crypto::default_crypto().aes_ccm_encrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key.data(), crypto::aes_128_key_size),
                                                        8,
                                                        std::span<const uint8_t>(nonce.data(), nonce.size()),
                                                        std::span<const uint8_t>(aad.data(), aad.size()),
@@ -336,7 +336,7 @@ TEST_F(AesCcm, AuthenticatesNonceAadCiphertextAndKey)
         }
         std::array<uint8_t, 2> recovered {0xa5, 0xa5};
         EXPECT_EQ(SL_STATUS_INVALID_SIGNATURE,
-                  crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_key_size>(changed_key.data(), crypto::aes_key_size),
+                  crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_128_key_size>(changed_key.data(), crypto::aes_128_key_size),
                                                            8,
                                                            std::span<const uint8_t>(changed_nonce.data(), changed_nonce.size()),
                                                            std::span<const uint8_t>(changed_aad.data(), changed_aad.size()),
@@ -345,7 +345,7 @@ TEST_F(AesCcm, AuthenticatesNonceAadCiphertextAndKey)
                                                            length));
         EXPECT_EQ(0U, length);
         ASSERT_EQ(SL_STATUS_OK,
-                  crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_key_size>(key.data(), crypto::aes_key_size),
+                  crypto::default_crypto().aes_ccm_decrypt(std::span<const uint8_t, crypto::aes_128_key_size>(key.data(), crypto::aes_128_key_size),
                                                            8,
                                                            std::span<const uint8_t>(nonce.data(), nonce.size()),
                                                            std::span<const uint8_t>(aad.data(), aad.size()),

@@ -13,6 +13,8 @@
 
 #include <array>
 #include <cstring>
+#include <string_view>
+#include <vector>
 
 #include "psa/psa_wrappers_impl.hpp"
 #include "psa_test_fixture.hpp"
@@ -237,4 +239,60 @@ TEST_F(PsaWrappersTest, CipherOfbUpdateFinish)
     EXPECT_EQ(buffer.size(), update_length + finish_length);
     EXPECT_EQ(kNistAes128OfbCiphertext, buffer);
     EXPECT_EQ(PSA_SUCCESS, psa_wrappers.destroy_key(key_id));
+}
+
+// FIPS 180-4 SHA-256("") through the hash wrapper.
+TEST_F(PsaWrappersTest, HashComputeSha256Empty)
+{
+    const std::array<uint8_t, 32> expected {0xe3, 0xb0, 0xc4, 0x42, 0x98, 0xfc, 0x1c, 0x14, 0x9a, 0xfb, 0xf4, 0xc8, 0x99, 0x6f, 0xb9, 0x24, 0x27, 0xae, 0x41, 0xe4, 0x64, 0x9b, 0x93, 0x4c, 0xa4, 0x95, 0x99, 0x1b, 0x78, 0x52, 0xb8, 0x55};
+    std::array<uint8_t, 32> digest {};
+    size_t digest_len = 0;
+
+    ASSERT_EQ(PSA_SUCCESS, psa_wrappers.hash_compute(PSA_ALG_SHA_256, {}, digest, digest_len));
+    EXPECT_EQ(digest.size(), digest_len);
+    EXPECT_EQ(expected, digest);
+}
+
+// RFC 5869 A.1 through the key-derivation wrappers. The operation is aborted afterwards.
+TEST_F(PsaWrappersTest, HkdfSha256Case1)
+{
+    const std::array<uint8_t, 22> ikm {0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b};
+    const std::array<uint8_t, 13> salt {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c};
+    const std::array<uint8_t, 10> info {0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9};
+    const std::array<uint8_t, 42> expected {0x3c, 0xb2, 0x5f, 0x25, 0xfa, 0xac, 0xd5, 0x7a, 0x90, 0x43, 0x4f, 0x64, 0xd0, 0x36, 0x2f, 0x2a, 0x2d, 0x2d, 0x0a, 0x90, 0xcf, 0x1a, 0x5a, 0x4c, 0x5d, 0xb0, 0x2d, 0x56, 0xec, 0xc4, 0xc5, 0xbf, 0x34, 0x00, 0x72, 0x08, 0xd5, 0xb8, 0x87, 0x18, 0x58, 0x65};
+    std::array<uint8_t, 42> output {};
+    size_t output_len                        = 0;
+    psa_key_derivation_operation_t operation = PSA_KEY_DERIVATION_OPERATION_INIT;
+
+    ASSERT_EQ(PSA_SUCCESS, psa_wrappers.key_derivation_setup(operation, PSA_ALG_HKDF(PSA_ALG_SHA_256)));
+    ASSERT_EQ(PSA_SUCCESS, psa_wrappers.key_derivation_input_bytes(operation, PSA_KEY_DERIVATION_INPUT_SALT, salt));
+    ASSERT_EQ(PSA_SUCCESS, psa_wrappers.key_derivation_input_bytes(operation, PSA_KEY_DERIVATION_INPUT_SECRET, ikm));
+    ASSERT_EQ(PSA_SUCCESS, psa_wrappers.key_derivation_input_bytes(operation, PSA_KEY_DERIVATION_INPUT_INFO, info));
+    ASSERT_EQ(PSA_SUCCESS, psa_wrappers.key_derivation_output_bytes(operation, output, output_len));
+    EXPECT_EQ(output.size(), output_len);
+    EXPECT_EQ(expected, output);
+    EXPECT_EQ(PSA_SUCCESS, psa_wrappers.key_derivation_abort(operation));
+}
+
+// RFC 7748 Alice public key through the PK wrappers.
+TEST_F(PsaWrappersTest, ParseX25519PublicKeyPem)
+{
+    constexpr std::string_view pem = "-----BEGIN PUBLIC KEY-----\n"
+                                     "MCowBQYDK2VuAyEAhSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=\n"
+                                     "-----END PUBLIC KEY-----\n";
+    const std::array<uint8_t, 32> expected {0x85, 0x20, 0xf0, 0x09, 0x89, 0x30, 0xa7, 0x54, 0x74, 0x8b, 0x7d, 0xdc, 0xb4, 0x3e, 0xf7, 0x5a, 0x0d, 0xbf, 0x3a, 0x0d, 0x26, 0x38, 0x1a, 0xf4, 0xeb, 0xa4, 0xa9, 0x8e, 0xaa, 0x9b, 0x4e, 0x6a};
+    std::array<uint8_t, 32> public_key {};
+    size_t public_key_len = 0;
+    std::vector<uint8_t> terminated(pem.begin(), pem.end());
+    terminated.push_back(0);
+    mbedtls_pk_context ctx;
+
+    psa_wrappers.pk_init(ctx);
+    ASSERT_EQ(0, psa_wrappers.pk_parse_public_key(ctx, terminated));
+    EXPECT_EQ(PSA_KEY_TYPE_ECC_PUBLIC_KEY(PSA_ECC_FAMILY_MONTGOMERY), psa_wrappers.pk_get_key_type(ctx));
+    EXPECT_EQ(255u, psa_wrappers.pk_get_bitlen(ctx));
+    ASSERT_EQ(0, psa_wrappers.pk_write_pubkey_psa(ctx, public_key, public_key_len));
+    EXPECT_EQ(public_key.size(), public_key_len);
+    EXPECT_EQ(expected, public_key);
+    psa_wrappers.pk_free(ctx);
 }

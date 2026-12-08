@@ -5,11 +5,11 @@
 #include "c_api_backend.hpp"
 #include "secure_memzero.h"
 
-static_assert(CRYPTO_AES_KEY_BITS == crypto::aes_key_bits);
-static_assert(CRYPTO_AES_KEY_SIZE == crypto::aes_key_size);
+static_assert(CRYPTO_AES_KEY_BITS == crypto::aes_128_key_bits);
+static_assert(CRYPTO_AES_KEY_SIZE == crypto::aes_128_key_size);
 static_assert(CRYPTO_AES_BLOCK_SIZE == crypto::aes_block_size);
 static_assert(CRYPTO_AES_CMAC_OUTPUT_LEN == crypto::aes_cmac_output_len);
-static_assert(CRYPTO_AES_CTR_DRBG_SEED_SIZE == crypto::aes_ctr_drbg_seed_size);
+static_assert(CRYPTO_AES_CTR_DRBG_SEED_SIZE == crypto::aes_128_ctr_drbg_seed_size);
 static_assert(CRYPTO_AES_CTR_DRBG_OUTPUT_SIZE == crypto::aes_ctr_drbg_output_size);
 static_assert(CRYPTO_X25519_KEY_BITS == crypto::x25519_key_bits);
 static_assert(CRYPTO_X25519_PRIVATE_KEY_SIZE == crypto::x25519_private_key_size);

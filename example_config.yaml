@@ -89,14 +89,14 @@ zpc:
   # OTA cache path
   ota_cache_path: '<path_to_ota_cache>'
 
-# Encrypted Security Keys Dump configuration (OFF by default).
-# When enabled, MQTT clients can publish to zpc/<home_id>/Network/DumpSecurityKeys
+# Encrypted Network Keys Dump configuration (OFF by default).
+# When enabled, MQTT clients can publish to zpc/<home_id>/Network/DumpNetworkKeys
 # to have ZPC write an X25519-encrypted dump of the S2 network keys to disk.
 security:
-  security_keys_dump_enable: false
+  network_keys_dump_enable: false
   # PEM-encoded X25519 recipient public key. The dump file is encrypted with this
   # key.
-  security_keys_dump_recipient_pubkey_path: ''
+  network_keys_dump_recipient_pubkey_path: ''
   # Destination directory for the encrypted dump file. The file basename is
   # always <home_id>.bin and is written with mode 0600.
-  security_keys_dump_output_dir: ''
+  network_keys_dump_output_dir: ''

@@ -13,6 +13,10 @@ set(CRYPTO_SOURCES
     src/algorithms/aes_ccm.cpp
     src/algorithms/aes_ecb.cpp
     src/algorithms/aes_ofb.cpp
+    src/algorithms/aes_gcm.cpp
+    src/algorithms/sha256.cpp
+    src/algorithms/hkdf.cpp
+    src/algorithms/pem.cpp
     src/algorithms/rand.cpp
     src/psa/psa_wrappers_impl.cpp
     src/psa/psa_helpers.cpp)
