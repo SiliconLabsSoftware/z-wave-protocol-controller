@@ -17,10 +17,11 @@
 #include "zpc_attribute_store.h"
 #include "zpc_config.h"
 #include "utils.hpp"
-#include "s2_keystore.h"
 #include "zwave_controller.h"
 #include "zwave_controller_callbacks.h"
 #include "zwave_network_management.h"
+#include "zwave_keyset_definitions.h"
+#include "s2_keystore.h"
 #include "zwave_utils.h"
 #include "network_monitor_network_status.h"
 
@@ -31,6 +32,7 @@
 #include <sstream>
 #include <nlohmann/json.hpp>
 #include <array>
+#include <cstdint>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -249,6 +251,42 @@ namespace
         return has_dsk_awaiting_inclusion;
     }
 
+    struct user_requested_key_name_t {
+            const char *name;
+            zwave_keyset_t bit;
+    };
+
+    constexpr user_requested_key_name_t user_requested_key_names[] = {
+      {"S0", ZWAVE_CONTROLLER_S0_KEY},
+      {"S2 Unauthenticated", ZWAVE_CONTROLLER_S2_UNAUTHENTICATED_KEY},
+      {"S2 Authenticated", ZWAVE_CONTROLLER_S2_AUTHENTICATED_KEY},
+      {"S2 Access", ZWAVE_CONTROLLER_S2_ACCESS_KEY},
+    };
+
+    zwave_keyset_t user_requested_keys_to_keyset(const std::optional<std::vector<std::string>> &user_requested_keys)
+    {
+        if (!user_requested_keys.has_value()) {
+            return KEY_CLASS_ALL;
+        }
+
+        zwave_keyset_t keys = 0;
+        for (const auto &name: *user_requested_keys) {
+            const user_requested_key_name_t *match = nullptr;
+            for (const auto &key: user_requested_key_names) {
+                if (name == key.name) {
+                    match = &key;
+                    break;
+                }
+            }
+            if (match == nullptr) {
+                sl_log_warning(LOG_TAG, "SmartStart UserRequestedKeys ignores unknown key name '%s'", name.c_str());
+                continue;
+            }
+            keys = static_cast<zwave_keyset_t>(keys | match->bit);
+        }
+        return keys;
+    }
+
     void zwave_smartstart_management_on_inclusion_request(zwave_home_id_t home_id, bool already_included, const zwave_node_info_t *node_info, zwave_protocol_t protocol)
     {
         const auto cache         = Management::get_instance()->get_cache();
@@ -356,7 +394,7 @@ done_protocol_discovery:
             sl_log_warning(LOG_TAG, "Ignoring SmartStart prime for NWI HomeID %X — end device interview in progress", home_id);
             return;
         }
-        zwave_network_management_add_node_with_dsk(dsk_internal, KEY_CLASS_ALL, preferred_protocol);
+        zwave_network_management_add_node_with_dsk(dsk_internal, user_requested_keys_to_keyset(matched->user_requested_keys), preferred_protocol);
     }
 
     void zwave_smartstart_management_on_node_added(sl_status_t status, const zwave_node_info_t *nif, zwave_node_id_t node_id, const zwave_dsk_t dsk, zwave_keyset_t granted_keys, zwave_kex_fail_type_t kex_fail_type, zwave_protocol_t inclusion_protocol)
@@ -416,6 +454,33 @@ done_protocol_discovery:
     }
 }  // namespace
 
+namespace
+{
+    void warn_invalid_user_requested_keys()
+    {
+        sl_log_warning(LOG_TAG, "SmartStart UserRequestedKeys must be an array of strings.");
+    }
+
+    sl_status_t parse_user_requested_keys(const nlohmann::json &user_requested_keys_json, std::optional<std::vector<std::string>> &user_requested_keys)
+    {
+        if (!user_requested_keys_json.is_array()) {
+            warn_invalid_user_requested_keys();
+            return SL_STATUS_FAIL;
+        }
+
+        std::vector<std::string> names;
+        for (const auto &element: user_requested_keys_json) {
+            if (!element.is_string()) {
+                warn_invalid_user_requested_keys();
+                return SL_STATUS_FAIL;
+            }
+            names.push_back(element.get<std::string>());
+        }
+        user_requested_keys = std::move(names);
+        return SL_STATUS_OK;
+    }
+}  // namespace
+
 namespace smartstart
 {
     Management *Management::_instance;
@@ -463,6 +528,13 @@ namespace smartstart
                             preferred_protocols.push_back(prot.front());
                         }
                         entry.preferred_protocols = preferred_protocols;
+                    }
+                    if (element.contains("UserRequestedKeys")) {
+                        if (element["UserRequestedKeys"].is_null()) {
+                            entry.user_requested_keys = std::vector<std::string> {};
+                        } else if (parse_user_requested_keys(element["UserRequestedKeys"], entry.user_requested_keys) != SL_STATUS_OK) {
+                            return SL_STATUS_FAIL;
+                        }
                     }
                     parsed.try_emplace(entry.dsk, entry);
                     has_entries_awaiting_inclusion = true;
@@ -630,6 +702,9 @@ namespace zwave_component
                         nlohmann::json item;
                         item["DSK"]                = entry.dsk;
                         item["PreferredProtocols"] = entry.preferred_protocols;
+                        if (entry.user_requested_keys.has_value()) {
+                            item["UserRequestedKeys"] = *entry.user_requested_keys;
+                        }
                         result["value"].push_back(std::move(item));
                     }
                     zwave_command_class::SmartStartMqttApi::publish_smartstart_list(result.dump());

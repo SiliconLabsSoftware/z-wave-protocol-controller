@@ -41,6 +41,7 @@ SOURCE_LINK_REWRITES = {
     "../../components/mqtt_api/doc/": "../api/mqtt_api/",
     "../../components/network_manager/doc/": "../api/network_manager/",
     "../../components/device_interviewer/docs/": "../api/device_interviewer/",
+    "../../mqtt_api/doc/": "../mqtt_api/",
     "../../network_manager/doc/": "../network_manager/",
     "../../device_interviewer/docs/": "../device_interviewer/",
     "../../network_monitor/doc/": "../network_monitor/",
