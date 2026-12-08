@@ -26,6 +26,7 @@ extern "C" {
 #define REMOVE_FAILED_STATUS_OPERATION_ABORTED    "operation_aborted"
 #define REMOVE_FAILED_STATUS_NOT_REMOVED          "not_removed"
 #define REMOVE_FAILED_STATUS_NODE_ONLINE          "node_online"
+#define REMOVE_FAILED_STATUS_NODE_NOT_OFFLINE     "node_not_offline"
 #define REMOVE_FAILED_STATUS_TIMEOUT              "timeout"
 
 /**

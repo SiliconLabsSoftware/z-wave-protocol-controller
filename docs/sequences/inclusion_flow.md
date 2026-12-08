@@ -7,7 +7,7 @@ This document describes the sequence from starting a Z-Wave inclusion to having 
 1. **Client** starts inclusion via MQTT (`Network/Node/Add` or SmartStart `Network/SmartStart/Update`).
 2. **ZPC** enters add mode and waits for the protocol (NCP) to detect a node.
 3. For **standard S2 inclusion**, ZPC may publish `RequestedKeys/Report` and/or `RequestedDSK/Report`; the client responds with `GrantKeys` and/or `DSK/Accept`. SmartStart inclusion does not use these topics — ZPC grants all requested keys and auto-verifies the DSK against the provisioning entry internally.
-4. When the node is included, ZPC publishes `Network/Node/Add/Report` (`status: success`) and the **Device Interviewer** runs automatically. On security bootstrapping failure, ZPC publishes `Add/Report` with `status: fail` and `reason: 6404` (and a DSK when available); interview is **not** started. For SmartStart, that DSK stays provisioned so a later NIF can retry.
+4. When the node is included, ZPC publishes `Network/Node/Add/Report` (`status: success`) and the **Device Interviewer** runs automatically. On security bootstrapping failure, ZPC publishes `Add/Report` with `status: fail` and `reason: node_add_security_fail` (and a DSK when available); interview is **not** started. For SmartStart, that DSK stays provisioned so a later NIF can retry.
 5. When each endpoint interview completes, ZPC publishes `Interview/Report`.
 
 ## Step-by-step (client / user)

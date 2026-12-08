@@ -87,20 +87,18 @@ For classic S2 Unauthenticated, S0, and non-secure inclusions, the node's authen
 ```json
 {
   "status": "fail",
-  "reason": "6401",
+  "reason": "network_management_busy",
   "activity": "inclusion"
 }
 ```
 
-Published immediately if `Network/Node/Add` is rejected due to any of the following reasons:
-- Network management is busy
-- Reset is ongoing
+Published immediately if `Network/Node/Add` is rejected because network management is busy or a factory reset is ongoing. `activity` is present only for `network_management_busy`. A factory reset rejection uses `"reason": "factory_reset_ongoing"` and omits `activity`.
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `status` | string | Success or failure of the operation. See status codes below. |
 | `reason` | string | Present on failure. Why the request was rejected. See reason codes below. |
-| `activity` | string | Present when `reason` is `6401` (`NETWORK_MANAGEMENT_BUSY`). Describes what the network management module is currently doing. See activity values below. |
+| `activity` | string | Present when `reason` is `network_management_busy`. Describes what the network management module is currently doing. See activity values below. |
 
 **Payload (fail — security bootstrapping):**
 ```json
@@ -108,7 +106,7 @@ Published immediately if `Network/Node/Add` is rejected due to any of the follow
   "node_id": 273,
   "dsk": "xxxxx-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx",
   "status": "fail",
-  "reason": 6404
+  "reason": "node_add_security_fail"
 }
 ```
 
@@ -119,7 +117,7 @@ Published when inclusion assigned a NodeID but S2/S0 bootstrapping failed or sec
 | `node_id` | number | The NodeID assigned during the add attempt. |
 | `dsk` | string | The DSK of the joining node when available (SmartStart uses the provisioned DSK even if the S2 challenge did not complete). |
 | `status` | string | `"fail"` when security bootstrapping failed. |
-| `reason` | number | `6404` (`NODE_ADD_SECURITY_FAIL`) — secure-add timeout or S2/S0 kex failure. |
+| `reason` | string | `node_add_security_fail` — secure-add timeout or S2/S0 kex failure. |
 
 On security failure (classic **and** SmartStart), ZPC publishes this fail report **before** self-destruct/remove-failed of the ghost NodeID. Interview is not started. For SmartStart, the DSK remains in the provisioning cache and add mode stays/re-enables so a later NIF can retry without a client re-provision. For classic inclusion, reinclude with a new `Network/Node/Add` after the ghost is removed.
 
@@ -134,9 +132,10 @@ On security failure (classic **and** SmartStart), ZPC publishes this fail report
 
 | Code | Meaning |
 |------|---------|
-| `6401` (`zpc_status_t::NETWORK_MANAGEMENT_BUSY`) | Network management is busy |
-| `6402` (`zpc_status_t::FACTORY_RESET_ONGOING`) | Factory reset is ongoing |
-| `6404` (`NODE_ADD_SECURITY_FAIL`) | Security bootstrapping failed (secure-add timeout or S2/S0 kex failure) |
+| `network_management_busy` | Network management is busy. `activity` is present. |
+| `factory_reset_ongoing` | Factory reset is ongoing |
+| `invalid_parameter` | The request payload is invalid. Used by `Network/Node/Remove`. |
+| `node_add_security_fail` | Security bootstrapping failed (secure-add timeout or S2/S0 kex failure). Add only. |
 
 **Activity values:**
 
@@ -161,7 +160,7 @@ zpc/<home_id>/Network/Node/Add/Abort
 { }
 ```
 
-Aborts an ongoing add node (inclusion) operation. The abort works while the controller is in add mode and while ZPC is waiting for the protocol to finish adding the node. The operation is stopped and ZPC returns to idle. No report is published.
+Aborts the current network-management operation. `Network/Node/Add/Abort` and `Network/Node/Remove/Abort` call the same abort. While the controller is in add mode, or waiting for the protocol to finish adding the node, the operation is stopped and ZPC returns to idle. No Add report is published. If a Remove Failed operation is in progress, ZPC publishes `Network/Node/RemoveFailed/Report` with `"status": "fail"` and `"reason": "operation_aborted"`.
 
 ## Exclusion and Remove Failed
 
@@ -217,20 +216,18 @@ When the node is removed, ZPC also clears that node's retained MQTT command-clas
 ```json
 {
   "status": "fail",
-  "reason": "6401",
+  "reason": "network_management_busy",
   "activity": "exclusion"
 }
 ```
 
-Published immediately if `Network/Node/Remove` is rejected due to any of the following reasons:
-- Network management is busy
-- Reset is ongoing
+Published immediately if `Network/Node/Remove` is rejected because network management is busy, a factory reset is ongoing, or `node_id` is missing a valid integer from 1 through 232. An invalid payload uses `"reason": "invalid_parameter"` and omits `activity`. A factory reset rejection uses `"reason": "factory_reset_ongoing"` and omits `activity`.
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `status` | string | Success or failure of the operation. See [status codes](#network_node_add_report) under Add Report. |
-| `reason` | string | Present on failure. Why the request was rejected. Same reason codes as Add Report except `6404` (security fail) does not apply to remove. |
-| `activity` | string | Present when `reason` is `6401` (`NETWORK_MANAGEMENT_BUSY`). Same [activity values](#network_node_add_report) as Add Report. |
+| `reason` | string | Present on failure. `network_management_busy`, `factory_reset_ongoing`, or `invalid_parameter`. |
+| `activity` | string | Present when `reason` is `network_management_busy`. Same [activity values](#network_node_add_report) as Add Report. |
 
 ### NETWORK_NODE_REMOVE_FAILED
 
@@ -255,8 +252,10 @@ Removes a failing (non-responsive) node from the network. Use this when a node c
 **Behavior:**
 
 - If the node ID is **0 or not in the network**: ZPC does not send a NOP. It publishes `{"node_id": <id>, "status": "fail", "reason": "operation_failed"}` on `zpc/<home_id>/Network/Node/RemoveFailed/Report`.
-- If the node is **non-listening** and Network Monitor has not marked it `offline`: ZPC does not send a NOP and does not remove the node. It publishes `{"node_id": <id>, "status": "fail", "reason": "node_not_offline"}`. A sleeping NL node stays in the network until it misses its wake-up interval and Network Monitor reports it offline.
-- If a non-listening node **is offline**, or the node is always-listening or frequently-listening and **not reachable** (NOP fails): the controller proceeds with the removal and reports `{"status": "ok", "reason": "operation_successful"}` on `zpc/<home_id>/Network/Node/RemoveFailed/Report`. A `zpc/<home_id>/Network/Node/Remove/Report` is also published with the node's DSK, just like a normal exclusion.
+- If a **factory reset is ongoing**: ZPC does not start the operation. It publishes `{"node_id": <id>, "status": "fail", "reason": "factory_reset_ongoing"}`. `activity` is omitted, including when network management is still idle.
+- If **network management is not idle**: ZPC does not start the operation. It publishes `{"node_id": <id>, "status": "fail", "reason": "network_management_busy", "activity": "<activity>"}`.
+- If the node is **non-listening** and Network Monitor has not marked it `offline`: ZPC does not send a NOP and does not remove the node. It publishes `{"node_id": <id>, "status": "fail", "reason": "node_not_offline"}`. This check runs only after the factory-reset and busy checks above. A sleeping NL node stays in the network until it misses its wake-up interval and Network Monitor reports it offline.
+- If a non-listening node **is offline**, or the node is always-listening or frequently-listening and **not reachable** (NOP fails): the controller proceeds with the removal and reports `{"node_id": <id>, "status": "success"}` on `zpc/<home_id>/Network/Node/RemoveFailed/Report`. A `zpc/<home_id>/Network/Node/Remove/Report` is also published with the node's DSK, just like a normal exclusion.
 - If the node is **reachable** (NOP succeeds): the node is not considered failed, so the controller does not remove it and reports `{"status": "fail", "reason": "node_online"}` on `zpc/<home_id>/Network/Node/RemoveFailed/Report`. Use the normal exclusion flow (`zpc/<home_id>/Network/Node/Remove`) instead. `node_online` means the node answered the NOP.
 
 ### NETWORK_NODE_REMOVE_FAILED_REPORT
@@ -270,8 +269,7 @@ zpc/<home_id>/Network/Node/RemoveFailed/Report
 ```json
 {
   "node_id": 2,
-  "status": "ok",
-  "reason": "operation_successful"
+  "status": "success"
 }
 ```
 
@@ -298,21 +296,21 @@ When the removal succeeds, a separate [`Network/Node/Remove/Report`](#network_no
 | Field | Type | Description |
 |-------|------|-------------|
 | `node_id` | number | The NodeID that was requested for removal. |
-| `status` | string | `"ok"` if the node was successfully removed, `"fail"` otherwise. |
-| `reason` | string | The detailed reason for the result. See table below. |
+| `status` | string | `"success"` if the node was removed, `"fail"` otherwise. |
+| `reason` | string | Present on failure. See table below. Omitted when `status` is `"success"`. |
 
 **Possible `reason` values:**
 
 | Reason | Status | Description |
 |--------|--------|-------------|
-| `operation_successful` | `ok` | The node was successfully removed from the network. |
-| `operation_failed` | `fail` | The remove-failed operation could not be started. |
-| `operation_aborted` | `fail` | The operation was aborted by the user. |
+| `operation_failed` | `fail` | The remove-failed operation could not be started, or the node ID is 0 or not in the network. |
+| `operation_aborted` | `fail` | `Network/Node/Add/Abort` or `Network/Node/Remove/Abort` aborted the operation. |
 | `not_removed` | `fail` | The node could not be removed (NOP timed out before a response). |
 | `node_online` | `fail` | The node responded to a NOP; it is still reachable and not considered failed. |
 | `node_not_offline` | `fail` | The node is non-listening and Network Monitor has not marked it offline. No NOP was sent and the node was not removed. |
 | `timeout` | `fail` | Timed out waiting for the protocol to complete the removal. |
-| `not_ready` | `fail` | The network management is not in an idle state to start the operation. |
+| `network_management_busy` | `fail` | Network management is not idle, so the operation was not started. `activity` is present. |
+| `factory_reset_ongoing` | `fail` | A factory reset is in progress, so the operation was not started. `activity` is omitted. |
 
 ### NETWORK_NODE_REMOVE_ABORT
 
@@ -326,7 +324,7 @@ zpc/<home_id>/Network/Node/Remove/Abort
 { }
 ```
 
-Aborts an ongoing remove node (exclusion) operation. If the controller is currently in remove mode, the operation is stopped and ZPC returns to idle. No report is published.
+Aborts the current network-management operation. `Network/Node/Remove/Abort` and `Network/Node/Add/Abort` call the same abort. If the controller is in remove mode, the operation is stopped and ZPC returns to idle. No Remove report is published. If a Remove Failed operation is in progress, ZPC publishes `Network/Node/RemoveFailed/Report` with `"status": "fail"` and `"reason": "operation_aborted"`.
 
 ## S2 Security During Inclusion
 
@@ -558,7 +556,7 @@ zpc/<home_id>/Network/FactoryReset
 Initiates a factory reset of the Z-Wave controller. The controller will leave its current network and start a new one.
 
 If network management is not idle, the reset is not started and
-[`Network/FactoryReset/Report`](#network_factory_reset_report) is published immediately with `"status": "fail"` and `"reason": 6401`.
+[`Network/FactoryReset/Report`](#network_factory_reset_report) is published immediately with `"status": "fail"`, `"reason": "network_management_busy"`, and `activity`.
 
 ### NETWORK_FACTORY_RESET_REPORT
 
@@ -590,8 +588,9 @@ delivered in the payload's `home_id` field.
 **Payload (fail — request rejected):**
 ```json
 {
-  "reason": 6401,
-  "status": "fail"
+  "status": "fail",
+  "reason": "network_management_busy",
+  "activity": "inclusion"
 }
 ```
 
@@ -599,8 +598,9 @@ Published immediately if `Network/FactoryReset` is rejected because network mana
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `reason` | number | `6401` (`NETWORK_MANAGEMENT_BUSY`) when network management is not idle. |
 | `status` | string | `"fail"` when the request is rejected. |
+| `reason` | string | `network_management_busy` when network management is not idle. |
+| `activity` | string | Present with `network_management_busy`. Same [activity values](#network_node_add_report) as Add Report. |
 
 The report is not retained. A successful reset emits one `"ready"` report. A rejected request emits one `"fail"` report. Plain
 ZPC startup and learn-mode joins into another network do not emit this report.
