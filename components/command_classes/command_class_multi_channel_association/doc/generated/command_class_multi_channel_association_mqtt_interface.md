@@ -61,16 +61,15 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannelAssociation/Command/MultiCha
   "grouping_identifier": "0x12",
   "node_id": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "marker": "0xFF",
   "vg": [
     {
       "multi_channel_node_id": "0x12",
       "properties1": {
-        "end_point": "0x05",
-        "bit_address": "0x05"
+        "end_point": "0x01",
+        "bit_address": "0x01"
       }
     }
   ]
@@ -91,16 +90,15 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannelAssociation/Report/MultiChan
   "reports_to_follow": "0x12",
   "node_id": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "marker": "0xFF",
   "vg": [
     {
       "multi_channel_node_id": "0x12",
       "properties1": {
-        "end_point": "0x05",
-        "bit_address": "0x05"
+        "end_point": "0x01",
+        "bit_address": "0x01"
       }
     }
   ]
@@ -119,16 +117,15 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/MultiChannelAssociation/Command/MultiCha
   "grouping_identifier": "0x12",
   "node_id": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "marker": "0xFF",
   "vg": [
     {
       "multi_channel_node_id": "0x12",
       "properties1": {
-        "end_point": "0x05",
-        "bit_address": "0x05"
+        "end_point": "0x01",
+        "bit_address": "0x01"
       }
     }
   ]

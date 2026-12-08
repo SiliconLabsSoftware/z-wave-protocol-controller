@@ -21,8 +21,8 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Meter/Command/MeterGet
 ```json
 {
   "properties1": {
-    "scale": "0x05",
-    "rate_type": "0x05"
+    "scale": "0x00",
+    "rate_type": "0x00"
   },
   "scale_2": "0x12"
 }
@@ -38,25 +38,23 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Meter/Report/MeterReport
 ```json
 {
   "properties1": {
-    "meter_type": "0x05",
-    "rate_type": "0x05",
-    "scale_bit_2": "0x05"
+    "meter_type": "0x00",
+    "rate_type": "0x00",
+    "scale_bit_2": "0x80"
   },
   "properties2": {
-    "size": "0x05",
-    "scale_bits_10": "0x05",
-    "precision": "0x05"
+    "size": "0x02",
+    "scale_bits_10": "0x08",
+    "precision": "0x20"
   },
   "meter_value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "delta_time": "0x2574",
   "previous_meter_value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "scale_2": "0x12"
 }
@@ -72,19 +70,18 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Meter/Command/MeterReset
 ```json
 {
   "properties1": {
-    "meter_type": "0x05",
-    "rate_type": "0x05",
-    "scale_bit_2": "0x05"
+    "meter_type": "0x00",
+    "rate_type": "0x01",
+    "scale_bit_2": "0x01"
   },
   "properties2": {
-    "size": "0x05",
-    "scale_bits_10": "0x05",
-    "precision": "0x05"
+    "size": "0x02",
+    "scale_bits_10": "0x01",
+    "precision": "0x01"
   },
   "meter_value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "scale_2": "0x12"
 }
@@ -111,19 +108,18 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Meter/Report/MeterSupportedReport
 ```json
 {
   "properties1": {
-    "meter_type": "0x05",
-    "rate_type": "0x05",
-    "meter_reset": "0x05"
+    "meter_type": "0x00",
+    "rate_type": "0x00",
+    "meter_reset": "0x80"
   },
   "properties2": {
-    "scale_supported_0": "0x05",
-    "m_s_t": "0x05"
+    "scale_supported_0": "0x01",
+    "m_s_t": "0x80"
   },
   "number_of_scale_supported_bytes_to_follow": "0x12",
   "scale_supported": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

@@ -38,7 +38,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/WakeUp/Report/WakeUpIntervalCapabilities
   "default_wake_up_interval_seconds": "0x123",
   "wake_up_interval_step_seconds": "0x123",
   "properties1": {
-    "wake_up_on_demand": "0x05"
+    "wake_up_on_demand": "0x01"
   }
 }
 ```

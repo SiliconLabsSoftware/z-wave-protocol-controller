@@ -23,7 +23,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatSetpoint/Command/ThermostatSet
 ```json
 {
   "level": {
-    "setpoint_type": "0x05"
+    "setpoint_type": "0x01"
   }
 }
 ```
@@ -38,17 +38,16 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatSetpoint/Report/ThermostatSetp
 ```json
 {
   "level": {
-    "setpoint_type": "0x05"
+    "setpoint_type": "0x01"
   },
   "level2": {
-    "size": "0x05",
-    "scale": "0x05",
-    "precision": "0x05"
+    "size": "0x02",
+    "scale": "0x00",
+    "precision": "0x20"
   },
   "value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -63,17 +62,16 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatSetpoint/Command/ThermostatSet
 ```json
 {
   "level": {
-    "setpoint_type": "0x05"
+    "setpoint_type": "0x01"
   },
   "level2": {
-    "size": "0x05",
-    "scale": "0x05",
-    "precision": "0x05"
+    "size": "0x02",
+    "scale": "0x00",
+    "precision": "0x01"
   },
   "value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -110,7 +108,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatSetpoint/Command/ThermostatSet
 ```json
 {
   "properties1": {
-    "setpoint_type": "0x05"
+    "setpoint_type": "0x01"
   }
 }
 ```
@@ -125,27 +123,25 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatSetpoint/Report/ThermostatSetp
 ```json
 {
   "properties1": {
-    "setpoint_type": "0x05"
+    "setpoint_type": "0x01"
   },
   "properties2": {
-    "size1": "0x05",
-    "scale1": "0x05",
-    "precision1": "0x05"
+    "size1": "0x02",
+    "scale1": "0x00",
+    "precision1": "0x20"
   },
   "min_value": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "properties3": {
-    "size2": "0x05",
-    "scale2": "0x05",
-    "precision2": "0x05"
+    "size2": "0x02",
+    "scale2": "0x00",
+    "precision2": "0x20"
   },
   "maxvalue": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

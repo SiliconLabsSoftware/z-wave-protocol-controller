@@ -50,8 +50,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCode/Report/UserCodeReport
   "user_id_status": "0x01",
   "user_code": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -69,8 +68,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCode/Command/UserCodeSet
   "user_id_status": "0x01",
   "user_code": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -115,12 +113,11 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCode/Command/ExtendedUserCodeSet
       "user_identifier": "0x2574",
       "user_id_status": "0x01",
       "properties1": {
-        "user_code_length": "0x05"
+        "user_code_length": "0x01"
       },
       "user_code": [
         "0x01",
-        "0x02",
-        "0x03"
+        "0x02"
       ]
     }
   ]
@@ -138,7 +135,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCode/Command/ExtendedUserCodeGet
 {
   "user_identifier": "0x2574",
   "properties1": {
-    "report_more": "0x05"
+    "report_more": "0x01"
   }
 }
 ```
@@ -158,12 +155,11 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCode/Report/ExtendedUserCodeReport
       "user_identifier": "0x2574",
       "user_id_status": "0x01",
       "properties1": {
-        "user_code_length": "0x05"
+        "user_code_length": "0x01"
       },
       "user_code": [
         "0x01",
-        "0x02",
-        "0x03"
+        "0x02"
       ]
     }
   ],
@@ -182,7 +178,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCode/Command/UserCodeCapabilitiesGet
 { }
 ```
 ### USER_CODE_CAPABILITIES_REPORT
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCode/Report/UserCodeCapabilitiesReport
@@ -192,35 +188,30 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCode/Report/UserCodeCapabilitiesRepo
 ```json
 {
   "properties1": {
-    "supported_user_id_status_bit_mask_length": "0x05",
-    "reserved1": "0x05",
-    "acd_support": "0x05",
-    "ac_support": "0x05"
+    "supported_user_id_status_bit_mask_length": "0x01",
+    "acd_support": "0x40",
+    "ac_support": "0x80"
   },
   "supported_user_id_status_bit_mask": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "properties2": {
-    "supported_keypad_modes_bit_mask_length": "0x05",
-    "mucs_support": "0x05",
-    "mucr_support": "0x05",
-    "ucc_support": "0x05"
+    "supported_keypad_modes_bit_mask_length": "0x01",
+    "mucs_support": "0x20",
+    "mucr_support": "0x40",
+    "ucc_support": "0x80"
   },
   "supported_keypad_modes_bit_mask": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ],
   "properties3": {
-    "supported_keys_bit_mask_length": "0x05",
-    "reserved2": "0x05"
+    "supported_keys_bit_mask_length": "0x01"
   },
   "supported_keys_bit_mask": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -272,12 +263,11 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCode/Command/AdminCodeSet
 ```json
 {
   "properties1": {
-    "admin_code_length": "0x05"
+    "admin_code_length": "0x01"
   },
   "admin_code": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -303,12 +293,11 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/UserCode/Report/AdminCodeReport
 ```json
 {
   "properties1": {
-    "admin_code_length": "0x05"
+    "admin_code_length": "0x01"
   },
   "admin_code": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

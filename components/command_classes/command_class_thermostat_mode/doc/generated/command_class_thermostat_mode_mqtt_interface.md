@@ -32,13 +32,12 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatMode/Report/ThermostatModeRepo
 ```json
 {
   "level": {
-    "mode": "0x05",
-    "no_of_manufacturer_data_fields": "0x05"
+    "mode": "0x00",
+    "no_of_manufacturer_data_fields": "0x20"
   },
   "manufacturer_data": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -53,13 +52,12 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatMode/Command/ThermostatModeSet
 ```json
 {
   "level": {
-    "mode": "0x05",
-    "no_of_manufacturer_data_fields": "0x05"
+    "mode": "0x00",
+    "no_of_manufacturer_data_fields": "0x01"
   },
   "manufacturer_data": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

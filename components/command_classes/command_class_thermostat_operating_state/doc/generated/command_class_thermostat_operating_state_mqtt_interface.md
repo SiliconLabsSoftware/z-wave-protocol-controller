@@ -33,7 +33,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatOperatingState/Report/Thermost
 ```json
 {
   "properties1": {
-    "operating_state": "0x05"
+    "operating_state": "0x00"
   }
 }
 ```
@@ -84,7 +84,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatOperatingState/Report/Thermost
   "vg1": [
     {
       "properties1": {
-        "operating_state_log_type": "0x05"
+        "operating_state_log_type": "0x01"
       },
       "usage_today_hours": "0x12",
       "usage_today_minutes": "0x12",

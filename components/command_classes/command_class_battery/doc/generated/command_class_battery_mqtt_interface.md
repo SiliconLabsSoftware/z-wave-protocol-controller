@@ -21,7 +21,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Battery/Command/BatteryGet
 { }
 ```
 ### BATTERY_REPORT
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
+                                                                                                                                                                                                                                                                                                                                                                                                                                                        
 **Command:**
 ```sh
 zpc/<home_id>/<node_id>/ep<endpoint_id>/Battery/Report/BatteryReport
@@ -32,17 +32,16 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Battery/Report/BatteryReport
 {
   "battery_level": "0x12",
   "properties1": {
-    "replace_recharge": "0x05",
-    "low_fluid": "0x05",
-    "overheating": "0x05",
-    "backup_battery": "0x05",
-    "rechargeable": "0x05",
-    "charging_status": "0x05"
+    "replace_recharge": "0x01",
+    "low_fluid": "0x04",
+    "overheating": "0x08",
+    "backup_battery": "0x10",
+    "rechargeable": "0x20",
+    "charging_status": "0x00"
   },
   "properties2": {
-    "disconnected": "0x05",
-    "low_temperature_status": "0x05",
-    "reserved1": "0x05"
+    "disconnected": "0x01",
+    "low_temperature_status": "0x02"
   }
 }
 ```
@@ -69,14 +68,13 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Battery/Report/BatteryHealthReport
 {
   "maximum_capacity": "0x12",
   "properties1": {
-    "size": "0x05",
-    "scale": "0x05",
-    "precision": "0x05"
+    "size": "0x02",
+    "scale": "0x00",
+    "precision": "0x20"
   },
   "battery_temperature": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

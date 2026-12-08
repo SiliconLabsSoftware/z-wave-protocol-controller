@@ -30,7 +30,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatSetback/Report/ThermostatSetba
 ```json
 {
   "properties1": {
-    "setback_type": "0x05"
+    "setback_type": "0x00"
   },
   "setback_state": "0x12"
 }
@@ -46,7 +46,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/ThermostatSetback/Command/ThermostatSetb
 ```json
 {
   "properties1": {
-    "setback_type": "0x05"
+    "setback_type": "0x00"
   },
   "setback_state": "0x12"
 }
