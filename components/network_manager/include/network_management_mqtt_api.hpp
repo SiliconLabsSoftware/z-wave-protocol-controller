@@ -19,6 +19,7 @@
 #include "component_connector_types.hpp"
 #include "zwave_keyset_definitions.h"
 #include <any>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -93,8 +94,11 @@ namespace zwave_command_class
             inline static std::string MQTT_API_NETWORK_NODE_REMOVE_FAILED_TOPIC        = "Network/Node/RemoveFailed";
             inline static std::string MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC = MQTT_API_NETWORK_NODE_REMOVE_FAILED_TOPIC + "/Report";
 
-            /// MQTT Add/Report reason: security bootstrapping failed (S2 timeout / kex fail).
-            static constexpr int MQTT_REASON_NODE_ADD_SECURITY_FAIL = 6404;
+            /// Shared failure reasons for Add, Remove, RemoveFailed, and Factory Reset reports.
+            static constexpr std::string_view NM_MQTT_REASON_NETWORK_MANAGEMENT_BUSY = "network_management_busy";
+            static constexpr std::string_view NM_MQTT_REASON_FACTORY_RESET_ONGOING   = "factory_reset_ongoing";
+            static constexpr std::string_view NM_MQTT_REASON_INVALID_PARAMETER       = "invalid_parameter";
+            static constexpr std::string_view NM_MQTT_REASON_NODE_ADD_SECURITY_FAIL  = "node_add_security_fail";
 
             // Event handlers
             static sl_status_t on_node_added(const component_connector_node_added_payload_t &payload);
@@ -117,6 +121,13 @@ namespace zwave_command_class
             static void on_network_nls_state(const std::string &topic, const std::string &message);
             static void on_network_lr_channel_set(const std::string &topic, const std::string &message);
             static void on_network_lr_channel_get(const std::string &topic, const std::string &message);
+
+            /**
+             * @brief Publish a network-management failure report.
+             *
+             * status is "fail" and reason is a string. node_id and activity are omitted when unset.
+             */
+            static void publish_nm_fail_report(std::string_view topic, std::string_view reason, bool add_base_topic = true, std::optional<zwave_node_id_t> node_id = std::nullopt, std::optional<std::string_view> activity = std::nullopt);
     };
 }  // namespace zwave_command_class
 

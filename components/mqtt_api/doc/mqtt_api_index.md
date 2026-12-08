@@ -32,13 +32,13 @@ Add/remove nodes, accept DSK, grant keys, list devices, factory reset, and Netwo
 | Topic pattern | Description |
 |---------------|-------------|
 | `zpc/<home_id>/Network/Node/Add` | Start inclusion |
-| `zpc/<home_id>/Network/Node/Add/Report` | Node added report (`status` success/fail; fail reason `6404` = security fail) |
-| `zpc/<home_id>/Network/Node/Add/Abort` | Abort ongoing inclusion |
+| `zpc/<home_id>/Network/Node/Add/Report` | Node added report (`status` success/fail; security failure reason `node_add_security_fail`) |
+| `zpc/<home_id>/Network/Node/Add/Abort` | Abort the current network-management operation. A Remove Failed abort publishes `RemoveFailed/Report` with `operation_aborted`. |
 | `zpc/<home_id>/Network/Node/Remove` | Start exclusion |
 | `zpc/<home_id>/Network/Node/Remove/Report` | Node removed report (also fired on successful Remove Failed) |
-| `zpc/<home_id>/Network/Node/Remove/Abort` | Abort ongoing exclusion |
+| `zpc/<home_id>/Network/Node/Remove/Abort` | Abort the current network-management operation. A Remove Failed abort publishes `RemoveFailed/Report` with `operation_aborted`. |
 | `zpc/<home_id>/Network/Node/RemoveFailed` | Remove a failed node. An NL node is rejected with `node_not_offline` unless Network Monitor reports it offline. An offline NL node and every other node are NOP-probed first, because ZW_RemoveFailedNode starts only for a NodeID already on the failed-node list. |
-| `zpc/<home_id>/Network/Node/RemoveFailed/Report` | Remove Failed result (`ok` / `fail` with `reason`) |
+| `zpc/<home_id>/Network/Node/RemoveFailed/Report` | Remove Failed result (`success`, or `fail` with a string `reason`) |
 | `zpc/<home_id>/Network/DSK/Accept` | Accept DSK during S2 inclusion |
 | `zpc/<home_id>/Network/RequestedKeys/Report` | Keys requested (published by ZPC) |
 | `zpc/<home_id>/Network/GrantKeys` | Grant keys during S2 inclusion |

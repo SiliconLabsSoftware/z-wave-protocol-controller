@@ -83,6 +83,20 @@ namespace zwave_command_class
         }
     }
 
+    void NetworkManagementMqttApi::publish_nm_fail_report(std::string_view topic, std::string_view reason, bool add_base_topic, std::optional<zwave_node_id_t> node_id, std::optional<std::string_view> activity)
+    {
+        nlohmann::json report;
+        report["status"] = MQTT_STATUS_FAIL;
+        report["reason"] = reason;
+        if (node_id.has_value()) {
+            report["node_id"] = node_id.value();
+        }
+        if (activity.has_value()) {
+            report["activity"] = activity.value();
+        }
+        publish_report(topic, report.dump(), false, add_base_topic);
+    }
+
     void NetworkManagementMqttApi::setup_mqtt_api()
     {
         // Connect to component_connector events
@@ -160,8 +174,12 @@ namespace zwave_command_class
     {
         nlohmann::json report;
         report["node_id"] = payload.node_id;
-        report["status"]  = (payload.reason == REMOVE_FAILED_STATUS_OPERATION_SUCCESSFUL) ? "ok" : "fail";
-        report["reason"]  = payload.reason;
+        if (payload.reason == REMOVE_FAILED_STATUS_OPERATION_SUCCESSFUL) {
+            report["status"] = MQTT_STATUS_SUCCESS;
+        } else {
+            report["status"] = MQTT_STATUS_FAIL;
+            report["reason"] = payload.reason;
+        }
         publish_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, report.dump(), false);
         return SL_STATUS_OK;
     }
@@ -197,7 +215,7 @@ namespace zwave_command_class
         const bool failed = (payload.status != SL_STATUS_OK) || (payload.kex_fail_type != ZWAVE_NETWORK_MANAGEMENT_KEX_FAIL_NONE);
         if (failed) {
             report["status"] = MQTT_STATUS_FAIL;
-            report["reason"] = MQTT_REASON_NODE_ADD_SECURITY_FAIL;
+            report["reason"] = NM_MQTT_REASON_NODE_ADD_SECURITY_FAIL;
         } else {
             report["status"] = MQTT_STATUS_SUCCESS;
         }
@@ -209,24 +227,18 @@ namespace zwave_command_class
     {
         (void)topic;
         (void)message;
-        nlohmann::json report;
         if (zwave_controller_is_reset_ongoing()) {
             // `zwave_controller_is_reset_ongoing` is used in favor of
             // `zwave_network_management_get_state() == NM_IDLE` because it is possible that
             // on_network_node_add is called after factory reset has actually started but
             // the network management state is not yet updated.
             sl_log_warning(LOG_TAG.data(), "Reset ongoing, rejecting request");
-            report["reason"] = static_cast<sl_status_t>(zpc_status_t::FACTORY_RESET_ONGOING);
-            report["status"] = MQTT_STATUS_FAIL;
-            publish_report(MQTT_API_NETWORK_NODE_ADD_REPORT_TOPIC, report.dump(), false);
+            publish_nm_fail_report(MQTT_API_NETWORK_NODE_ADD_REPORT_TOPIC, NM_MQTT_REASON_FACTORY_RESET_ONGOING);
         } else {
             const zwave_network_management_state_t nm_state = zwave_network_management_get_state();
             if (nm_state != NM_IDLE) {
                 sl_log_warning(LOG_TAG.data(), "Network management busy, rejecting request");
-                report["reason"]   = static_cast<sl_status_t>(zpc_status_t::NETWORK_MANAGEMENT_BUSY);
-                report["status"]   = MQTT_STATUS_FAIL;
-                report["activity"] = nm_activity_to_string(zwave_network_management_get_activity(nm_state));  // Temporary field: will be replaced by another API in the future.
-                publish_report(MQTT_API_NETWORK_NODE_ADD_REPORT_TOPIC, report.dump(), false);
+                publish_nm_fail_report(MQTT_API_NETWORK_NODE_ADD_REPORT_TOPIC, NM_MQTT_REASON_NETWORK_MANAGEMENT_BUSY, true, std::nullopt, nm_activity_to_string(zwave_network_management_get_activity(nm_state)));
             } else {
                 sl_status_t status = zwave_network_management_add_node();
                 if (status != SL_STATUS_OK) {
@@ -245,12 +257,9 @@ namespace zwave_command_class
     void NetworkManagementMqttApi::on_network_node_remove(const std::string &topic, const std::string &message)
     {
         (void)topic;
-        zwave_node_id_t node_id_filter = 0;
-        nlohmann::json report;
-        const auto publish_invalid_payload = [&report]() {
-            report["reason"] = SL_STATUS_INVALID_PARAMETER;
-            report["status"] = MQTT_STATUS_FAIL;
-            publish_report(MQTT_API_NETWORK_NODE_REMOVE_REPORT_TOPIC, report.dump(), false);
+        zwave_node_id_t node_id_filter     = 0;
+        const auto publish_invalid_payload = []() {
+            publish_nm_fail_report(MQTT_API_NETWORK_NODE_REMOVE_REPORT_TOPIC, NM_MQTT_REASON_INVALID_PARAMETER);
         };
         if (!message.empty()) {
             try {
@@ -287,17 +296,12 @@ namespace zwave_command_class
             // on_network_node_remove is called after factory reset has actually started but
             // the network management state is not yet updated.
             sl_log_warning(LOG_TAG.data(), "Reset ongoing, rejecting request");
-            report["reason"] = static_cast<sl_status_t>(zpc_status_t::FACTORY_RESET_ONGOING);
-            report["status"] = MQTT_STATUS_FAIL;
-            publish_report(MQTT_API_NETWORK_NODE_REMOVE_REPORT_TOPIC, report.dump(), false);
+            publish_nm_fail_report(MQTT_API_NETWORK_NODE_REMOVE_REPORT_TOPIC, NM_MQTT_REASON_FACTORY_RESET_ONGOING);
         } else {
             const zwave_network_management_state_t nm_state = zwave_network_management_get_state();
             if (nm_state != NM_IDLE) {
                 sl_log_warning(LOG_TAG.data(), "Network management busy, rejecting request");
-                report["reason"]   = static_cast<sl_status_t>(zpc_status_t::NETWORK_MANAGEMENT_BUSY);
-                report["status"]   = MQTT_STATUS_FAIL;
-                report["activity"] = nm_activity_to_string(zwave_network_management_get_activity(nm_state));  // Temporary field: will be replaced by another API in the future.
-                publish_report(MQTT_API_NETWORK_NODE_REMOVE_REPORT_TOPIC, report.dump(), false);
+                publish_nm_fail_report(MQTT_API_NETWORK_NODE_REMOVE_REPORT_TOPIC, NM_MQTT_REASON_NETWORK_MANAGEMENT_BUSY, true, std::nullopt, nm_activity_to_string(zwave_network_management_get_activity(nm_state)));
             } else {
                 sl_status_t status = zwave_network_management_remove_node(node_id_filter);
                 if (status != SL_STATUS_OK) {
@@ -657,10 +661,8 @@ namespace zwave_command_class
         // management layer will then abort.
         if (zwave_network_management_is_busy()) {
             sl_log_warning(LOG_TAG.data(), "Network management busy, rejecting factory reset request");
-            nlohmann::json report;
-            report["reason"] = static_cast<sl_status_t>(zpc_status_t::NETWORK_MANAGEMENT_BUSY);
-            report["status"] = MQTT_STATUS_FAIL;
-            publish_report(MQTT_API_NETWORK_FACTORY_RESET_REPORT_TOPIC, report.dump(), false, false);
+            const zwave_network_management_state_t nm_state = zwave_network_management_get_state();
+            publish_nm_fail_report(MQTT_API_NETWORK_FACTORY_RESET_REPORT_TOPIC, NM_MQTT_REASON_NETWORK_MANAGEMENT_BUSY, false, std::nullopt, nm_activity_to_string(zwave_network_management_get_activity(nm_state)));
             return;
         }
         zwave_controller_reset();
@@ -818,11 +820,20 @@ namespace zwave_command_class
         }
         if (node_id == 0) {
             sl_log_error(LOG_TAG.data(), "Remove Failed Node: node_id must be non-zero");
-            nlohmann::json report;
-            report["node_id"] = node_id;
-            report["status"]  = "fail";
-            report["reason"]  = REMOVE_FAILED_STATUS_OPERATION_FAILED;
-            publish_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, report.dump(), false);
+            publish_nm_fail_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, REMOVE_FAILED_STATUS_OPERATION_FAILED, true, node_id);
+            return;
+        }
+
+        // Same order as Add and Remove: reset and busy hide the node-specific checks.
+        if (zwave_controller_is_reset_ongoing()) {
+            sl_log_warning(LOG_TAG.data(), "Reset ongoing, rejecting request");
+            publish_nm_fail_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, NM_MQTT_REASON_FACTORY_RESET_ONGOING, true, node_id);
+            return;
+        }
+        const zwave_network_management_state_t nm_state = zwave_network_management_get_state();
+        if (nm_state != NM_IDLE) {
+            sl_log_warning(LOG_TAG.data(), "Network management busy, rejecting request");
+            publish_nm_fail_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, NM_MQTT_REASON_NETWORK_MANAGEMENT_BUSY, true, node_id, nm_activity_to_string(zwave_network_management_get_activity(nm_state)));
             return;
         }
 
@@ -841,26 +852,23 @@ namespace zwave_command_class
             }
             if (network_status != NETWORK_MONITOR_NETWORK_STATUS_OFFLINE) {
                 sl_log_info(LOG_TAG.data(), "Remove Failed Node: NL NodeID %d is not offline", node_id);
-                nlohmann::json report;
-                report["node_id"] = node_id;
-                report["status"]  = "fail";
-                report["reason"]  = "node_not_offline";
-                publish_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, report.dump(), false);
+                publish_nm_fail_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, REMOVE_FAILED_STATUS_NODE_NOT_OFFLINE, true, node_id);
                 return;
             }
         }
         sl_status_t status = zwave_network_management_remove_failed(node_id);
         if (status != SL_STATUS_OK) {
             sl_log_error(LOG_TAG.data(), "Failed to start remove failed node: %d", status);
-            nlohmann::json report;
-            report["node_id"] = node_id;
-            report["status"]  = "fail";
             if (status == SL_STATUS_NOT_FOUND) {
-                report["reason"] = REMOVE_FAILED_STATUS_OPERATION_FAILED;
+                publish_nm_fail_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, REMOVE_FAILED_STATUS_OPERATION_FAILED, true, node_id);
+            } else if (zwave_controller_is_reset_ongoing()) {
+                // Reset can still be in progress while network management is idle.
+                // Add and Remove report that as factory_reset_ongoing, not busy.
+                publish_nm_fail_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, NM_MQTT_REASON_FACTORY_RESET_ONGOING, true, node_id);
             } else {
-                report["reason"] = "not_ready";
+                const zwave_network_management_state_t nm_state = zwave_network_management_get_state();
+                publish_nm_fail_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, NM_MQTT_REASON_NETWORK_MANAGEMENT_BUSY, true, node_id, nm_activity_to_string(zwave_network_management_get_activity(nm_state)));
             }
-            publish_report(MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC, report.dump(), false);
             return;
         }
 
