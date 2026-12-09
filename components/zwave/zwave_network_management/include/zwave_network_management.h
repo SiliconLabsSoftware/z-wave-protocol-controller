@@ -87,14 +87,20 @@ sl_status_t zwave_network_management_abort();
  * Add Mode will timeout automatically after @ref ADD_REMOVE_TIMEOUT seconds
  * if no node gets included.
  *
+ * Calling this again while classic inclusion is still open resets that 60 second
+ * wait. Calling it while exclusion is still open stops exclusion and starts
+ * inclusion. After a node has been found, or while another operation is running,
+ * this returns SL_STATUS_BUSY and does not post an event.
+ *
  * The following callbacks may be triggered asynchronous by this operation
  * - on_state
  * - on_error
  * - on_add_node_started
  * - on_node_added
  *
- * @return sl_status_t FAILURE is state is not IDLE. No callbacks will be
- * triggered
+ * @return SL_STATUS_OK when inclusion was started, the inclusion timer was
+ * reset, or exclusion was replaced by inclusion.
+ * @return SL_STATUS_BUSY when network management cannot accept inclusion.
  */
 sl_status_t zwave_network_management_add_node();
 
@@ -180,12 +186,23 @@ sl_status_t zwave_network_management_dsk_set(zwave_dsk_t dsk);
  * When this function is activated Z-Wave controller will be open for removing nodes
  * nodes who sends a node information frame or a NWI exclusion request.
  *
+ * Calling this again while exclusion is still open resets that 60 second wait
+ * when @p node_id matches the open exclusion, and restarts exclusion when it
+ * does not. Calling it while classic inclusion is still open stops inclusion
+ * and starts exclusion. After a node has been found, or while another operation
+ * is running, this returns SL_STATUS_BUSY and does not post an event.
+ *
  * The following callbacks may be triggered asynchronous by this operation
  * - on_state
  * - on_error
  * - on_node_removed
  *
- * @return sl_status_t FAILURE is state is not IDLE
+ * @param node_id NodeID to remove, or 0 to accept any node.
+ * @return SL_STATUS_OK when exclusion was started, the exclusion timer was
+ * reset, exclusion was restarted for a different NodeID, or inclusion was
+ * replaced by exclusion.
+ * @return SL_STATUS_BUSY when network management cannot accept exclusion.
+ * @return SL_STATUS_INVALID_PARAMETER when @p node_id is above ZW_MAX_NODES.
  */
 sl_status_t zwave_network_management_remove_node(zwave_node_id_t node_id);
 

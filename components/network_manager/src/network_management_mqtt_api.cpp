@@ -220,18 +220,14 @@ namespace zwave_command_class
             report["status"] = MQTT_STATUS_FAIL;
             publish_report(MQTT_API_NETWORK_NODE_ADD_REPORT_TOPIC, report.dump(), false);
         } else {
-            const zwave_network_management_state_t nm_state = zwave_network_management_get_state();
-            if (nm_state != NM_IDLE) {
+            sl_status_t status = zwave_network_management_add_node();
+            if (status != SL_STATUS_OK) {
+                const zwave_network_management_state_t nm_state = zwave_network_management_get_state();
                 sl_log_warning(LOG_TAG.data(), "Network management busy, rejecting request");
                 report["reason"]   = static_cast<sl_status_t>(zpc_status_t::NETWORK_MANAGEMENT_BUSY);
                 report["status"]   = MQTT_STATUS_FAIL;
                 report["activity"] = nm_activity_to_string(zwave_network_management_get_activity(nm_state));  // Temporary field: will be replaced by another API in the future.
                 publish_report(MQTT_API_NETWORK_NODE_ADD_REPORT_TOPIC, report.dump(), false);
-            } else {
-                sl_status_t status = zwave_network_management_add_node();
-                if (status != SL_STATUS_OK) {
-                    sl_log_error(LOG_TAG.data(), "Failed to add node: %d", status);
-                }
             }
         }
     }
@@ -291,18 +287,16 @@ namespace zwave_command_class
             report["status"] = MQTT_STATUS_FAIL;
             publish_report(MQTT_API_NETWORK_NODE_REMOVE_REPORT_TOPIC, report.dump(), false);
         } else {
-            const zwave_network_management_state_t nm_state = zwave_network_management_get_state();
-            if (nm_state != NM_IDLE) {
+            sl_status_t status = zwave_network_management_remove_node(node_id_filter);
+            if (status == SL_STATUS_INVALID_PARAMETER) {
+                publish_invalid_payload();
+            } else if (status != SL_STATUS_OK) {
+                const zwave_network_management_state_t nm_state = zwave_network_management_get_state();
                 sl_log_warning(LOG_TAG.data(), "Network management busy, rejecting request");
                 report["reason"]   = static_cast<sl_status_t>(zpc_status_t::NETWORK_MANAGEMENT_BUSY);
                 report["status"]   = MQTT_STATUS_FAIL;
                 report["activity"] = nm_activity_to_string(zwave_network_management_get_activity(nm_state));  // Temporary field: will be replaced by another API in the future.
                 publish_report(MQTT_API_NETWORK_NODE_REMOVE_REPORT_TOPIC, report.dump(), false);
-            } else {
-                sl_status_t status = zwave_network_management_remove_node(node_id_filter);
-                if (status != SL_STATUS_OK) {
-                    sl_log_error(LOG_TAG.data(), "Failed to remove node: %d", status);
-                }
             }
         }
     }
