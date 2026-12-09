@@ -1,0 +1,26 @@
+add_zpc_gtest(
+  NAME test_nm_open_window
+  SRCS
+    test_nm_open_window.cpp
+    nm_open_window_stubs.c
+    ${CMAKE_CURRENT_LIST_DIR}/../src/nm_state_machine.c
+    ${CMAKE_CURRENT_LIST_DIR}/../src/zwave_network_management.c
+    ${CMAKE_CURRENT_LIST_DIR}/../src/zwave_network_management_helpers.c
+    ${CMAKE_CURRENT_LIST_DIR}/../src/state_logging.c
+  INCLUDES
+    ${CMAKE_CURRENT_LIST_DIR}/../src
+    ${CMAKE_CURRENT_LIST_DIR}/../include
+    ${CMAKE_CURRENT_LIST_DIR}/../../zwave_definitions/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../zwave_controller/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../zwave_controller/src
+    ${CMAKE_CURRENT_LIST_DIR}/../../zwave_transports/s0/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../zwave_transports/s2/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../zwave_transports/s2/libs/zw-libs2/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../zwave_tx/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../../zwave_api/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../../common/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../../platform/log/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../../platform/timer/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../../smartstart/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../../mqtt/include
+    ${CMAKE_CURRENT_LIST_DIR}/../../../utils/include)

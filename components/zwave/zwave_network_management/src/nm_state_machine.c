@@ -266,6 +266,7 @@ static void on_remove_node_status_update(LEARN_INFO *remove_node_information)
             break;
         case REMOVE_NODE_STATUS_NODE_FOUND:
             sl_log_debug(LOG_TAG, "Node found, the Z-Wave Protocol is initiating network exclusion...\n");
+            zwave_network_management_post_event(NM_EV_NODE_REMOVE_FOUND, 0);
             break;
 
         case REMOVE_NODE_STATUS_REMOVING_END_NODE:
@@ -283,6 +284,9 @@ static void on_remove_node_status_update(LEARN_INFO *remove_node_information)
                          "ZPC is now removing node (NodeID "
                          "%d) from its network\n",
                          remove_node_information->bSource);
+            // Some controllers report removal without a preceding NODE_FOUND.
+            // A second event is ignored once exclusion has already left the listen window.
+            zwave_network_management_post_event(NM_EV_NODE_REMOVE_FOUND, 0);
             break;
 
         case REMOVE_NODE_STATUS_DONE:
@@ -474,6 +478,57 @@ void nm_state_machine_init()
     network_management_take_sis_role_if_no_suc_in_network();
 }
 
+static void nm_start_exclusion(zwave_node_id_t node_id)
+{
+    network_management_stop_ongoing_operations();
+    nms.node_id_being_handled    = 0;
+    nms.exclusion_node_id_filter = node_id;
+
+    const sl_status_t status = (node_id != 0) ? zwapi_remove_node_id_from_network(REMOVE_NODE_ANY | REMOVE_NODE_OPTION_NETWORK_WIDE, node_id, on_remove_node_status_update) : zwapi_remove_node_from_network(REMOVE_NODE_ANY | REMOVE_NODE_OPTION_NETWORK_WIDE, on_remove_node_status_update);
+    if (status != SL_STATUS_OK) {
+        sl_log_error(LOG_TAG, "Could not start exclusion. Returning to idle.\n");
+        nms.exclusion_node_id_filter = 0;
+        nm_state_store(NM_IDLE);
+        return;
+    }
+
+    nm_state_store(NM_WAITING_FOR_NODE_REMOVAL);
+    nm_timer_set(ADD_REMOVE_TIMEOUT);
+}
+
+static void nm_start_inclusion(void)
+{
+    network_management_stop_ongoing_operations();
+    network_management_refresh_cached_node_list();
+    nms.exclusion_node_id_filter = 0;
+
+    if (zwapi_add_node_to_network(ADD_NODE_ANY | ADD_NODE_OPTION_NETWORK_WIDE, add_node_status_update) != SL_STATUS_OK) {
+        sl_log_error(LOG_TAG, "Could not start inclusion. Returning to idle.\n");
+        nm_state_store(NM_IDLE);
+        return;
+    }
+
+    // Set classic inclusion flags before storing NM_WAITING_FOR_ADD (release).
+    nms.flags              = NMS_FLAG_S2_ADD;
+    nms.inclusion_protocol = PROTOCOL_ZWAVE;
+    nm_state_store(NM_WAITING_FOR_ADD);
+    nm_timer_set(ADD_REMOVE_TIMEOUT);
+}
+
+static void nm_handle_exclusion_end_event(nm_event_t ev)
+{
+    if (ev == NM_EV_TIMEOUT || ev == NM_EV_NODE_REMOVE_FAILED || ev == NM_EV_ABORT) {
+        network_management_stop_exclusion();
+        nm_state_store(NM_IDLE);
+    } else if (ev == NM_EV_NODE_REMOVE_COMPLETE) {
+        network_management_stop_exclusion();
+        // Tell the controller (who then tells everybody) that a node was removed.
+        network_management_refresh_cached_node_list();
+        zwave_controller_on_node_deleted(nms.node_id_being_handled);
+        nm_state_store(NM_IDLE);
+    }
+}
+
 void nm_fsm_post_event(nm_event_t ev, void *event_data)
 {
     if (ev == NM_EV_TIMEOUT) {
@@ -543,9 +598,10 @@ void nm_fsm_post_event(nm_event_t ev, void *event_data)
                             e->dsk[11] & 0xFE,  // Bit 0 at 0
                             ((e->preferred_inclusion == PROTOCOL_ZWAVE_LONG_RANGE) ? "Z-Wave Long Range" : "Z-Wave"));
                 zwapi_add_smartstart_node_to_network(inclusion_mode, (&e->dsk[8]), add_node_status_update);
-                nm_state_store(NM_WAITING_FOR_ADD);
                 nms.granted_keys = e->user_requested_keys;
-                nms.flags        = NMS_FLAG_S2_ADD | NMS_FLAG_SMART_START_INCLUSION;
+                // Set SmartStart flag before storing NM_WAITING_FOR_ADD (release).
+                nms.flags = NMS_FLAG_S2_ADD | NMS_FLAG_SMART_START_INCLUSION;
+                nm_state_store(NM_WAITING_FOR_ADD);
                 nm_timer_set(ADD_REMOVE_TIMEOUT);
 
                 /* We store the dsk, but we only consider it valid after S2
@@ -554,26 +610,9 @@ void nm_fsm_post_event(nm_event_t ev, void *event_data)
 
                 /*TODO: we were sending COMMAND_SMART_START_JOIN_STARTED_REPORT here*/
             } else if (ev == NM_EV_NODE_REMOVE) {
-                network_management_stop_ongoing_operations();
-                nms.node_id_being_handled = 0;
-                sl_status_t remove_node_status;
-                if (nms.exclusion_node_id_filter != 0) {
-                    remove_node_status = zwapi_remove_node_id_from_network(REMOVE_NODE_ANY | REMOVE_NODE_OPTION_NETWORK_WIDE, nms.exclusion_node_id_filter, on_remove_node_status_update);
-                } else {
-                    remove_node_status = zwapi_remove_node_from_network((REMOVE_NODE_ANY | REMOVE_NODE_OPTION_NETWORK_WIDE), on_remove_node_status_update);
-                }
-                if (remove_node_status == SL_STATUS_OK) {
-                    nm_state_store(NM_WAITING_FOR_NODE_REMOVAL);
-                    nm_timer_set(ADD_REMOVE_TIMEOUT);
-                }
+                nm_start_exclusion((zwave_node_id_t)(intptr_t)event_data);
             } else if (ev == NM_EV_NODE_ADD) {
-                network_management_stop_ongoing_operations();
-                network_management_refresh_cached_node_list();
-                zwapi_add_node_to_network(ADD_NODE_ANY | ADD_NODE_OPTION_NETWORK_WIDE, add_node_status_update);
-                nm_state_store(NM_WAITING_FOR_ADD);
-                nms.flags              = NMS_FLAG_S2_ADD;
-                nms.inclusion_protocol = PROTOCOL_ZWAVE;
-                nm_timer_set(ADD_REMOVE_TIMEOUT);
+                nm_start_inclusion();
             } else if (ev == NM_EV_REQUEST_NODE_NEIGHBOR_REQUEST) {
                 zwave_node_id_t node_id = (zwave_node_id_t)(intptr_t)event_data;
                 if (SL_STATUS_OK == zwapi_request_neighbor_update(node_id, &on_request_node_neighbor_update_completed)) {
@@ -706,7 +745,13 @@ void nm_fsm_post_event(nm_event_t ev, void *event_data)
             }
             break;
         case NM_WAITING_FOR_ADD:
-            if ((ev == NM_EV_ABORT) || (ev == NM_EV_TIMEOUT) || (ev == NM_EV_ADD_FAILED)) {
+            if ((ev == NM_EV_NODE_ADD) && ((nms.flags & NMS_FLAG_SMART_START_INCLUSION) == 0)) {
+                sl_log_info(LOG_TAG, "Inclusion is already open. Extending the inclusion timer.\n");
+                nm_timer_set(ADD_REMOVE_TIMEOUT);
+            } else if ((ev == NM_EV_NODE_REMOVE) && ((nms.flags & NMS_FLAG_SMART_START_INCLUSION) == 0)) {
+                sl_log_info(LOG_TAG, "Replacing inclusion with exclusion.\n");
+                nm_start_exclusion((zwave_node_id_t)(intptr_t)event_data);
+            } else if ((ev == NM_EV_ABORT) || (ev == NM_EV_TIMEOUT) || (ev == NM_EV_ADD_FAILED)) {
                 nm_state_store(NM_IDLE);  // send_reply goto was doing this.
                 zwapi_add_node_to_network(ADD_NODE_STOP, NULL);
                 // If the add node is aborted via user, we should not send Network
@@ -942,24 +987,31 @@ void nm_fsm_post_event(nm_event_t ev, void *event_data)
             }
             break;
         case NM_WAITING_FOR_NODE_REMOVAL:
-            if (ev == NM_EV_TIMEOUT || ev == NM_EV_NODE_REMOVE_FAILED || ev == NM_EV_ABORT) {
-                if (nms.exclusion_node_id_filter != 0) {
-                    zwapi_remove_node_id_from_network(REMOVE_NODE_STOP, nms.exclusion_node_id_filter, NULL);
+            if (ev == NM_EV_NODE_REMOVE) {
+                const zwave_node_id_t node_id = (zwave_node_id_t)(intptr_t)event_data;
+                if (node_id == nms.exclusion_node_id_filter) {
+                    sl_log_info(LOG_TAG, "Exclusion is already open. Extending the exclusion timer.\n");
+                    nm_timer_set(ADD_REMOVE_TIMEOUT);
                 } else {
-                    zwapi_remove_node_from_network(REMOVE_NODE_STOP, NULL);
+                    sl_log_info(LOG_TAG, "Restarting exclusion for NodeID %d.\n", node_id);
+                    nm_start_exclusion(node_id);
                 }
-                nm_state_store(NM_IDLE);
-            } else if (ev == NM_EV_NODE_REMOVE_COMPLETE) {
-                if (nms.exclusion_node_id_filter != 0) {
-                    zwapi_remove_node_id_from_network(REMOVE_NODE_STOP, nms.exclusion_node_id_filter, NULL);
-                } else {
-                    zwapi_remove_node_from_network(REMOVE_NODE_STOP, NULL);
-                }
-                // Tell the controller (who then tells everybody) that a node was removed.
-                network_management_refresh_cached_node_list();
-                zwave_controller_on_node_deleted(nms.node_id_being_handled);
-                nm_state_store(NM_IDLE);
+            } else if (ev == NM_EV_NODE_ADD) {
+                sl_log_info(LOG_TAG, "Replacing exclusion with inclusion.\n");
+                nm_start_inclusion();
+            } else if (ev == NM_EV_NODE_REMOVE_FOUND) {
+                // The listen window's remaining time must not abort the removal.
+                nm_state_store(NM_NODE_REMOVAL_STARTED);
+                nm_timer_set(ADD_REMOVE_TIMEOUT);
+            } else {
+                nm_handle_exclusion_end_event(ev);
             }
+            break;
+        case NM_NODE_REMOVAL_STARTED:
+            // Add and Remove are not handled here. is_exclusion_waiting() is
+            // false in this state, so those requests return busy before an event
+            // is posted. An event already queued is ignored.
+            nm_handle_exclusion_end_event(ev);
             break;
 
         case NM_LEARN_MODE:

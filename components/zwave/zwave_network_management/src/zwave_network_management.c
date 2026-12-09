@@ -26,6 +26,7 @@
 #include "zwapi_protocol_controller.h"
 #include "zwave_s2_keystore.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,6 +75,7 @@ zwave_network_management_activity_t zwave_network_management_get_activity(zwave_
             return ZWAVE_NETWORK_MANAGEMENT_ACTIVITY_EXCLUSION_ONGOING;
 
         case NM_WAITING_FOR_NODE_REMOVAL:
+        case NM_NODE_REMOVAL_STARTED:
         case NM_WAITING_FOR_FAILED_NODE_REMOVAL:
         case NM_FAILED_NODE_REMOVE:
             return ZWAVE_NETWORK_MANAGEMENT_ACTIVITY_EXCLUSION_ONGOING;
@@ -169,23 +171,40 @@ sl_status_t zwave_network_management_remove_failed(zwave_node_id_t node_id)
     return SL_STATUS_OK;
 }
 
+static bool is_classic_inclusion_waiting(void)
+{
+    return (nm_state_load() == NM_WAITING_FOR_ADD) && ((nms.flags & NMS_FLAG_SMART_START_INCLUSION) == 0);
+}
+
+static bool is_exclusion_waiting(void)
+{
+    return nm_state_load() == NM_WAITING_FOR_NODE_REMOVAL;
+}
+
+static bool can_start_add_or_remove(void)
+{
+    if (zwave_controller_is_reset_ongoing()) {
+        return false;
+    }
+    return is_classic_inclusion_waiting() || is_exclusion_waiting() || network_management_is_ready_for_a_new_operation();
+}
+
 sl_status_t zwave_network_management_remove_node(zwave_node_id_t node_id)
 {
+    // Validate range here so callers that bypass the MQTT layer still get a
+    // clear error.
     if (node_id > ZW_MAX_NODES) {
         sl_log_warning(LOG_TAG, "Cannot target NodeID %d for exclusion; targeted removal supports NodeIDs 1 through %d\n", node_id, ZW_MAX_NODES);
         return SL_STATUS_INVALID_PARAMETER;
     }
 
-    if (false == network_management_is_ready_for_a_new_operation()) {
-        sl_log_info(LOG_TAG,
-                    "Network management is not ready for a new operation. "
-                    "Ignoring Remove Node request.\n");
-        return SL_STATUS_FAIL;
+    if (!can_start_add_or_remove()) {
+        sl_log_info(LOG_TAG, "Network management is busy. Ignoring Remove Node request.\n");
+        return SL_STATUS_BUSY;
     }
 
-    sl_log_info(LOG_TAG, "Initiating a Z-Wave Network Exclusion\n");
-    nms.exclusion_node_id_filter = node_id;
-    zwave_network_management_post_event(NM_EV_NODE_REMOVE, 0);
+    sl_log_info(LOG_TAG, "Applying Z-Wave Network Exclusion request (NodeID %d)\n", node_id);
+    zwave_network_management_post_event(NM_EV_NODE_REMOVE, (void *)(intptr_t)node_id);
     return SL_STATUS_OK;
 }
 
@@ -219,14 +238,12 @@ sl_status_t zwave_network_management_abort()
 
 sl_status_t zwave_network_management_add_node()
 {
-    if (false == network_management_is_ready_for_a_new_operation()) {
-        sl_log_info(LOG_TAG,
-                    "Network management is not ready for a new operation. "
-                    "Ignoring Add node request.\n");
-        return SL_STATUS_FAIL;
+    if (!can_start_add_or_remove()) {
+        sl_log_info(LOG_TAG, "Network management is busy. Ignoring Add node request.\n");
+        return SL_STATUS_BUSY;
     }
 
-    sl_log_info(LOG_TAG, "Initiating a Z-Wave Network Inclusion\n");
+    sl_log_info(LOG_TAG, "Applying Z-Wave Network Inclusion request\n");
     zwave_network_management_post_event(NM_EV_NODE_ADD, 0);
     return SL_STATUS_OK;
 }

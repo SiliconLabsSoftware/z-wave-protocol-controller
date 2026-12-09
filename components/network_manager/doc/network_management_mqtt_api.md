@@ -57,6 +57,8 @@ zpc/<home_id>/Network/Node/Add
 { }
 ```
 
+A second `Network/Node/Add` while classic inclusion is still open resets the 60 second wait and publishes nothing. `Network/Node/Add` while exclusion is still open stops exclusion, starts inclusion, and publishes nothing. Once a node has been found, during security bootstrapping, during SmartStart inclusion, and for every other non-idle operation, ZPC publishes reason `6401` (`NETWORK_MANAGEMENT_BUSY`).
+
 ### NETWORK_NODE_ADD_REPORT
 
 **Report (published by ZPC):**
@@ -92,9 +94,7 @@ For classic S2 Unauthenticated, S0, and non-secure inclusions, the node's authen
 }
 ```
 
-Published immediately if `Network/Node/Add` is rejected due to any of the following reasons:
-- Network management is busy
-- Reset is ongoing
+Published immediately if `Network/Node/Add` is rejected because network management cannot replace the current operation, or a reset is ongoing. An open classic inclusion accepts another Add by resetting the 60 second wait, and an open exclusion accepts Add by switching to inclusion. Neither of those publishes a report. Reason `6401` is still published once a node has been found, during security bootstrapping, and for every other non-idle operation.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -185,6 +185,8 @@ To only remove a specific node, provide its NodeID. If another node initiates ex
 
 `node_id` must be an integer from 1 through 232 (classic Z-Wave NodeIDs).
 
+A second `Network/Node/Remove` while exclusion is still open resets the 60 second wait when `node_id` is unchanged, and restarts exclusion when `node_id` changes. Neither publishes a report. `Network/Node/Remove` while classic inclusion is still open stops inclusion, starts exclusion, and publishes nothing. Once a node has been found, during security bootstrapping, and for every other non-idle operation, ZPC publishes reason `6401` (`NETWORK_MANAGEMENT_BUSY`).
+
 ### NETWORK_NODE_REMOVE_REPORT
 
 **Report (published by ZPC):**
@@ -222,9 +224,7 @@ When the node is removed, ZPC also clears that node's retained MQTT command-clas
 }
 ```
 
-Published immediately if `Network/Node/Remove` is rejected due to any of the following reasons:
-- Network management is busy
-- Reset is ongoing
+Published immediately if `Network/Node/Remove` is rejected because network management cannot replace the current operation, a reset is ongoing, or `node_id` is not a valid integer from 1 through 232. An open exclusion accepts another Remove by resetting the 60 second wait, or by restarting exclusion when `node_id` changes. An open classic inclusion accepts Remove by switching to exclusion. None of those publishes a report. Reason `6401` is still published once a node has been found, during security bootstrapping, and for every other non-idle operation.
 
 | Field | Type | Description |
 |-------|------|-------------|

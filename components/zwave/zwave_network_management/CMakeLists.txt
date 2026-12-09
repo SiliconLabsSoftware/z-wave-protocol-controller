@@ -14,3 +14,7 @@ target_link_libraries(zwave_network_management
                       PRIVATE zwave_s0 zwave_s2 zwave_smartstart_management zwave_rx threading pthread)
 target_include_directories(zwave_network_management PUBLIC include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 install(TARGETS zwave_network_management LIBRARY DESTINATION lib)
+
+if(UNIT_TEST)
+  add_subdirectory(test)
+endif()

@@ -191,6 +191,16 @@ typedef enum {
      *
      */
     NM_WAITING_FOR_NODE_REMOVAL,
+    /** Remove node state.
+     *
+     * The protocol has found a node or started removing it. Add and Remove
+     * no longer extend or replace this exclusion.
+     *
+     * On \ref NM_EV_NODE_REMOVE_COMPLETE the node is reported deleted and NMS
+     * returns to \ref NM_IDLE. Timeout, failure, and abort also return to
+     * \ref NM_IDLE.
+     */
+    NM_NODE_REMOVAL_STARTED,
     /** Remove failed node state.
      *
      * Waiting for protocol after call to zwapi_remove_failed_node()

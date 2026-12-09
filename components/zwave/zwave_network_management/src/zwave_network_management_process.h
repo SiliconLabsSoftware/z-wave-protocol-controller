@@ -85,6 +85,8 @@ typedef enum {
     NM_EV_NODE_REMOVE,
     NM_EV_NODE_REMOVE_FAILED,
     NM_EV_NODE_REMOVE_COMPLETE,
+    /// Protocol found a node or started removing it. The exclusion window is closed.
+    NM_EV_NODE_REMOVE_FOUND,
     NM_EV_ABORT,
     NM_EV_NOP_FAIL,
     NM_EV_NOP_SUCCESS,
