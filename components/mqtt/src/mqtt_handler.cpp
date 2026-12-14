@@ -215,9 +215,28 @@ namespace zwave_component
         return SL_STATUS_OK;
     }
 
+    void mqtt_handler::set_request_filter(bool on)
+    {
+        request_filter_on.store(on);
+    }
+
     int mqtt_handler::shutdown()
     {
         stop();
+
+        // The handler thread exits on the global kill switch before it empties publish_queue.
+        const auto deadline = std::chrono::steady_clock::now() + mqtt_shutdown_drain_timeout;
+        while (connected_.load()) {
+            auto msg = publish_queue.try_pop();
+            if (!msg) {
+                break;
+            }
+            publish_internal(msg->topic, msg->message, msg->retain);
+            if (std::chrono::steady_clock::now() >= deadline && !publish_queue.empty()) {
+                sl_log_warning(LOG_TAG.data(), "MQTT shutdown drain timed out, %zu queued messages not published\n", publish_queue.size());
+                break;
+            }
+        }
         return 0;
     }
 
@@ -241,8 +260,7 @@ namespace zwave_component
 
             int shutdown() override
             {
-                mqtt_handler::get_instance().stop();
-                return 0;
+                return mqtt_handler::get_instance().shutdown();
             }
 
             std::string name() const override
@@ -532,6 +550,11 @@ namespace zwave_component
 
     void mqtt_handler::handle_message(const std::string &topic, const std::string &message)
     {
+        if (request_filter_on.load()) {
+            sl_log_warning(LOG_TAG.data(), "Dropping MQTT message during NCP firmware update: %s\n", topic.c_str());
+            return;
+        }
+
         sl_log_debug(LOG_TAG.data(), "Message arrived: %s - %s...\n", topic.c_str(), message.substr(0, 25).c_str());
 
         // Collect matching callbacks while holding the lock
