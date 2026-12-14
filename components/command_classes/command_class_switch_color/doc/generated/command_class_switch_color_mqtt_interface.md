@@ -76,7 +76,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/SwitchColor/Command/SwitchColorSet
 ```json
 {
   "properties1": {
-    "color_component_count": "0x05"
+    "color_component_count": "0x01"
   },
   "vg1": [
     {
@@ -98,8 +98,8 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/SwitchColor/Command/SwitchColorStartLeve
 ```json
 {
   "properties1": {
-    "ignore_start_state": "0x05",
-    "up_down": "0x05"
+    "ignore_start_state": "0x01",
+    "up_down": "0x01"
   },
   "color_component_id": "0x12",
   "start_level": "0x12",

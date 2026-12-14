@@ -19,9 +19,9 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Supervision/Report/SupervisionReport
 ```json
 {
   "properties1": {
-    "session_id": "0x05",
-    "wake_up_request": "0x05",
-    "more_status_updates": "0x05"
+    "session_id": "0x01",
+    "wake_up_request": "0x40",
+    "more_status_updates": "0x80"
   },
   "status": "0x01",
   "duration": "0x12"

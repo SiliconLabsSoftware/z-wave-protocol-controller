@@ -22,7 +22,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/NodeNaming/Report/NodeNamingNodeLocation
 ```json
 {
   "level": {
-    "char__presentation": "0x05"
+    "char__presentation": "0x01"
   }
 }
 ```
@@ -37,7 +37,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/NodeNaming/Command/NodeNamingNodeLocatio
 ```json
 {
   "level": {
-    "char__presentation": "0x05"
+    "char__presentation": "0x01"
   }
 }
 ```
@@ -74,7 +74,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/NodeNaming/Report/NodeNamingNodeNameRepo
 ```json
 {
   "level": {
-    "char__presentation": "0x05"
+    "char__presentation": "0x01"
   }
 }
 ```
@@ -89,7 +89,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/NodeNaming/Command/NodeNamingNodeNameSet
 ```json
 {
   "level": {
-    "char__presentation": "0x05"
+    "char__presentation": "0x01"
   }
 }
 ```

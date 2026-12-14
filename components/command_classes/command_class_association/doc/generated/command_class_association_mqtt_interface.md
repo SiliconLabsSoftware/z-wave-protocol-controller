@@ -63,8 +63,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Association/Command/AssociationRemove
   "grouping_identifier": "0x12",
   "node_id": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -83,8 +82,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Association/Report/AssociationReport
   "reports_to_follow": "0x12",
   "nodeid": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -101,8 +99,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/Association/Command/AssociationSet
   "grouping_identifier": "0x12",
   "node_id": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```

@@ -38,8 +38,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/AssociationGrpInfo/Report/AssociationGro
   "length_of_name": "0x12",
   "name": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
@@ -54,8 +53,8 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/AssociationGrpInfo/Command/AssociationGr
 ```json
 {
   "properties1": {
-    "list_mode": "0x05",
-    "refresh_cache": "0x05"
+    "list_mode": "0x01",
+    "refresh_cache": "0x01"
   },
   "grouping_identifier": "0x12"
 }
@@ -71,9 +70,9 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/AssociationGrpInfo/Report/AssociationGro
 ```json
 {
   "properties1": {
-    "group_count": "0x05",
-    "dynamic_info": "0x05",
-    "list_mode": "0x05"
+    "group_count": "0x01",
+    "dynamic_info": "0x40",
+    "list_mode": "0x80"
   },
   "vg1": [
     {
@@ -97,7 +96,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/AssociationGrpInfo/Command/AssociationGr
 ```json
 {
   "properties1": {
-    "allow_cache": "0x05"
+    "allow_cache": "0x01"
   },
   "grouping_identifier": "0x12"
 }
@@ -116,8 +115,7 @@ zpc/<home_id>/<node_id>/ep<endpoint_id>/AssociationGrpInfo/Report/AssociationGro
   "list_length": "0x12",
   "command": [
     "0x01",
-    "0x02",
-    "0x03"
+    "0x02"
   ]
 }
 ```
