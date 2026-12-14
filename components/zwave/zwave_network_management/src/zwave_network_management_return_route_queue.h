@@ -26,8 +26,10 @@
 #define ZWAVE_NETWORK_MANAGEMENT_RETURN_ROUTE_QUEUE_H
 
 #include <stdbool.h>
+#include <stdint.h>
 #include "sl_status.h"
 #include "zwave_node_id_definitions.h"
+#include "zwave_network_management_types.h"
 
 // Common component
 #include "clock_platform.h"
@@ -63,6 +65,17 @@ typedef struct _assign_return_route_ {
         route_state_t state;
         // Timestamp indicating when we can reuse this entry.
         clock_time_t reuse_timestamp;
+        // True for a request made by a client of Network Management with
+        // zwave_network_management_request_return_route(). A client request is
+        // never dropped as a duplicate, is freed as soon as it completes, and
+        // is reported with zwave_controller_on_return_route_request_completed().
+        // False for the assignments that ZPC makes on its own, which are a plain
+        // return route assign and keep the duplicate check and cooldown.
+        bool is_client_request;
+        // What a client request asks for. Only used by client requests.
+        zwave_network_management_return_route_operation_t operation;
+        // Four repeaters then the speed. Only used by the priority assign operation.
+        uint8_t priority_route[ZWAVE_NETWORK_MANAGEMENT_PRIORITY_ROUTE_SIZE];
 } assign_return_route_t;
 
 #ifdef __cplusplus
@@ -71,6 +84,9 @@ extern "C" {
 
 /**
  * @brief Clears the Assign Return Route Queue
+ *
+ * Client requests that are still in the queue are reported as completed with
+ * SL_STATUS_ABORT.
  */
 void zwave_network_management_return_route_clear_queue();
 
@@ -78,8 +94,9 @@ void zwave_network_management_return_route_clear_queue();
  * @brief Adds a Return Route request into the queue
  *
  * @param request   Pointer to a assign_return_route_t request.
- * @returns SL_STATUS_OK if the request was queued (or already queued)
- *          SL_STATUS_FAIL otherwise
+ * @returns SL_STATUS_OK if the request was queued (or, for a request that is
+ *          not a client request, already queued)
+ *          SL_STATUS_FULL if the queue has no free entry
  */
 sl_status_t zwave_network_management_return_route_add_to_queue(const assign_return_route_t *request);
 

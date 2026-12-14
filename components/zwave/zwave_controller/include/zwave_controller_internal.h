@@ -106,6 +106,12 @@ void zwave_controller_on_multicast_group_deleted(zwave_multicast_group_id_t grou
 
 /// see @ref zwave_controller_callbacks_t
 void zwave_controller_on_request_neighbor_update(uint8_t status);
+
+/// see @ref zwave_controller_callbacks_t
+void zwave_controller_on_return_route_request_completed(const zwave_network_management_return_route_request_t *request, sl_status_t status);
+
+/// see @ref zwave_controller_callbacks_t
+void zwave_controller_on_return_routes_changed_by_zpc(zwave_node_id_t node_id);
 /**
  * @brief Send a frame with transport plugin system
  *

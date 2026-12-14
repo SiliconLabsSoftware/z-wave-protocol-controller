@@ -344,5 +344,35 @@ typedef enum {
     ZWAVE_NETWORK_MANAGEMENT_ACTIVITY_UNKNOWN,
 } zwave_network_management_activity_t;
 
+/// Size of a priority route: four repeater node IDs followed by the route speed.
+#define ZWAVE_NETWORK_MANAGEMENT_PRIORITY_ROUTE_SIZE 5
+
+/**
+ * @brief Return route operations that a client can request from Network Management.
+ */
+typedef enum {
+    /// Assign a priority return route. The destination decides the Serial API
+    /// command: ZPC's own node ID is the SUC, so it uses the SUC variant.
+    ZWAVE_NETWORK_MANAGEMENT_RETURN_ROUTE_ASSIGN_PRIORITY,
+    /// Delete all ordinary return routes of the end device.
+    ZWAVE_NETWORK_MANAGEMENT_RETURN_ROUTE_DELETE,
+    /// Delete the SUC return route of the end device.
+    ZWAVE_NETWORK_MANAGEMENT_RETURN_ROUTE_DELETE_SUC,
+} zwave_network_management_return_route_operation_t;
+
+/**
+ * @brief A client request to assign a priority return route to, or delete
+ * return routes from, an end device.
+ */
+typedef struct {
+        zwave_network_management_return_route_operation_t operation;
+        /// The end device that stores the return routes
+        uint16_t node_id;
+        /// Route destination, only used by the assign operation
+        uint16_t destination_node_id;
+        /// Four repeaters then the speed, only used by the assign operation
+        uint8_t priority_route[ZWAVE_NETWORK_MANAGEMENT_PRIORITY_ROUTE_SIZE];
+} zwave_network_management_return_route_request_t;
+
 #endif  // ZWAVE_NETWORK_MANAGEMENT_TYPES_H
         /** @} end zwave_network_management_types */

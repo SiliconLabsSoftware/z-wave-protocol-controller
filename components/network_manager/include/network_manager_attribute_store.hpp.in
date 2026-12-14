@@ -1,0 +1,29 @@
+/******************************************************************************
+ * # License
+ * <b>Copyright 2026 Silicon Laboratories Inc. www.silabs.com</b>
+ ******************************************************************************
+ * The licensor of this software is Silicon Laboratories Inc. Your use of this
+ * software is governed by the terms of the Silicon Labs Master Software License
+ * Agreement (MSLA) available at
+ * www.silabs.com/about-us/legal/master-software-license-agreement. This
+ * software is distributed to you in Source Code format and is governed by the
+ * sections of the MSLA applicable to Source Code.
+ *
+ *****************************************************************************/
+
+#ifndef NETWORK_MANAGER_ATTRIBUTE_STORE_HPP
+#define NETWORK_MANAGER_ATTRIBUTE_STORE_HPP
+
+#include "attribute_store.h"
+
+namespace zwave_component
+{
+    enum network_manager_attributes_t : attribute_store_type_t {
+        /// A return route request (priority assign or delete) held under a NodeID until a sleeping node wakes up.
+        pending_return_route_request = @COMPONENT_ATTRIBUTE_BASE@,
+        /// A priority return route that ZPC assigned to a node, kept under the NodeID, one per destination.
+        priority_return_route_record,
+    };
+}  // namespace zwave_component
+
+#endif  // NETWORK_MANAGER_ATTRIBUTE_STORE_HPP

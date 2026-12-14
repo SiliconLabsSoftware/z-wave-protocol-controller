@@ -27,7 +27,7 @@ Obtain the Z-Wave Home ID of the controller (global topic, not scoped by home ID
 
 ## Network Management
 
-Add/remove nodes, accept DSK, grant keys, list devices, factory reset, and Network Layer Security (NLS) operations.
+Add/remove nodes, accept DSK, grant keys, list devices, factory reset, Network Layer Security (NLS) operations, and priority routing.
 
 | Topic pattern | Description |
 |---------------|-------------|
@@ -54,6 +54,20 @@ Add/remove nodes, accept DSK, grant keys, list devices, factory reset, and Netwo
 | `zpc/<home_id>/Network/NLS/Enable/Report` | NLS enable result |
 | `zpc/<home_id>/Network/NLS/State` | Request NLS state |
 | `zpc/<home_id>/Network/NLS/State/Report` | NLS state report |
+| `zpc/<home_id>/Network/Node/PriorityRoute/Set` | Set the controller's priority route to a node |
+| `zpc/<home_id>/Network/Node/PriorityRoute/Set/Report` | Priority route as stored by the controller (`success`), or `fail` with `reason` |
+| `zpc/<home_id>/Network/Node/PriorityRoute/Get` | Read the best route the controller holds for a node |
+| `zpc/<home_id>/Network/Node/PriorityRoute/Get/Report` | Route type (`application`, `last_working`, `next_to_last_working`, `none`), repeaters and speed |
+| `zpc/<home_id>/Network/Node/PriorityRoute/Clear` | Release the controller's priority route to a node |
+| `zpc/<home_id>/Network/Node/PriorityRoute/Clear/Report` | Clear result |
+| `zpc/<home_id>/Network/Node/PriorityReturnRoute/Set` | Assign a priority return route to an end device (held until wake up for sleeping nodes) |
+| `zpc/<home_id>/Network/Node/PriorityReturnRoute/Set/Report` | Assignment result, published when it finishes |
+| `zpc/<home_id>/Network/Node/PriorityReturnRoute/Get` | Request the priority return routes ZPC assigned to a node |
+| `zpc/<home_id>/Network/Node/PriorityReturnRoute/Get/Report` | ZPC's record of the node's priority return routes (`source` is `zpc_record`) |
+| `zpc/<home_id>/Network/Node/ReturnRoute/Delete` | Delete the return routes stored on an end device |
+| `zpc/<home_id>/Network/Node/ReturnRoute/Delete/Report` | Delete result, published when it finishes |
+| `zpc/<home_id>/Network/Node/ReturnRoute/DeleteSuc` | Delete the SUC return route stored on an end device |
+| `zpc/<home_id>/Network/Node/ReturnRoute/DeleteSuc/Report` | Delete SUC return route result |
 
 **Full reference:** [Network Management MQTT API](../../network_manager/doc/network_management_mqtt_api.md)
 

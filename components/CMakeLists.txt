@@ -18,7 +18,6 @@ add_subdirectory(crypto)
 add_subdirectory(crypto_c)
 
 add_subdirectory(zwave)
-add_subdirectory(network_manager)
 
 # Add all component libraries
 set(COMPONENT_EVENT_BASE_STEP 0x40)
@@ -45,6 +44,7 @@ math(EXPR COMPONENT_ATTRIBUTE_BASE "${COMPONENT_ATTRIBUTE_BASE} + ${COMPONENT_AT
 add_subdirectory(ota)
 math(EXPR COMPONENT_EVENT_BASE "${COMPONENT_EVENT_BASE} + ${COMPONENT_EVENT_BASE_STEP}")
 math(EXPR COMPONENT_ATTRIBUTE_BASE "${COMPONENT_ATTRIBUTE_BASE} + ${COMPONENT_ATTRIBUTE_BASE_STEP}")
+add_subdirectory(network_manager)
 add_subdirectory(mqtt_api)
 math(EXPR COMPONENT_EVENT_BASE "${COMPONENT_EVENT_BASE} + ${COMPONENT_EVENT_BASE_STEP}")
 math(EXPR COMPONENT_ATTRIBUTE_BASE "${COMPONENT_ATTRIBUTE_BASE} + ${COMPONENT_ATTRIBUTE_BASE_STEP}")

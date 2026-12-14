@@ -495,7 +495,10 @@ void zwave_api_protocol_rx_dispatch(uint8_t *pData, uint16_t len)
             ZWAPI_CALLBACK_INVOKE(zwapi_send_controller_replication_callback, pData[IDX_DATA + 1]);
             break;
 
+        // The priority variant completes through the same callback, since the
+        // chip runs only one return route assign/delete at a time.
         case FUNC_ID_ZW_ASSIGN_RETURN_ROUTE:
+        case FUNC_ID_ZW_ASSIGN_PRIORITY_RETURN_ROUTE:
             ZWAPI_CALLBACK_INVOKE(zwapi_assign_return_route_callback, pData[IDX_DATA + 1]);
             break;
 
@@ -504,6 +507,7 @@ void zwave_api_protocol_rx_dispatch(uint8_t *pData, uint16_t len)
             break;
 
         case FUNC_ID_ZW_ASSIGN_SUC_RETURN_ROUTE:
+        case FUNC_ID_ZW_ASSIGN_PRIORITY_SUC_RETURN_ROUTE:
             ZWAPI_CALLBACK_INVOKE(zwapi_assign_suc_return_route_callback, pData[IDX_DATA + 1]);
             break;
 

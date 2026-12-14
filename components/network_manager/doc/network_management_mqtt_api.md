@@ -42,6 +42,15 @@ Node IDs in reports are JSON numbers in decimal. For command payloads, each oper
     - [`NETWORK_LR_CHANNEL_SET_REPORT`](#network_lr_channel_set_report)
     - [`NETWORK_LR_CHANNEL_GET`](#network_lr_channel_get)
     - [`NETWORK_LR_CHANNEL_GET_REPORT`](#network_lr_channel_get_report)
+- [Priority Routing](#priority-routing)
+    - [`NETWORK_NODE_PRIORITY_ROUTE_SET`](#network_node_priority_route_set)
+    - [`NETWORK_NODE_PRIORITY_ROUTE_GET`](#network_node_priority_route_get)
+    - [`NETWORK_NODE_PRIORITY_ROUTE_CLEAR`](#network_node_priority_route_clear)
+    - [`NETWORK_NODE_PRIORITY_RETURN_ROUTE_SET`](#network_node_priority_return_route_set)
+    - [`NETWORK_NODE_PRIORITY_RETURN_ROUTE_GET`](#network_node_priority_return_route_get)
+    - [`NETWORK_NODE_RETURN_ROUTE_DELETE`](#network_node_return_route_delete)
+    - [`NETWORK_NODE_RETURN_ROUTE_DELETE_SUC`](#network_node_return_route_delete_suc)
+    - [Failure reasons](#priority-routing-failure-reasons)
 
 ## Inclusion
 
@@ -785,3 +794,301 @@ zpc/<home_id>/Network/LR/Channel/Get/Report
 | `auto_channel_selection_active` | boolean | Whether automatic channel selection is active. Present on success. |
 | `status` | string | `"success"` or `"fail"`. |
 | `reason` | string | Present on failure. See the table above. |
+
+## Priority Routing
+
+Priority routing lets a client choose the route Z-Wave frames take.
+
+- **Controller priority route:** the route the controller tries first when ZPC sends to a node. Set, get and clear.
+- **End device priority return route:** the route a node uses when it sends to a destination. Assign, read back what ZPC assigned, and delete.
+
+In all commands, `node_id` accepts a JSON number, a decimal string, or a hexadecimal string prefixed with `0x`. It must be a classic Z-Wave node of the network other than ZPC itself. Long Range nodes use no repeaters, so they are refused with `not_supported`.
+
+A route is made of `repeaters` and a `speed`:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `repeaters` | array of numbers | Up to four classic node IDs (1 to 232) the frame is relayed through, in order. An empty array is a direct route. A repeater cannot be one of the ends of the route. |
+| `speed` | string | `"9.6k"`, `"40k"` or `"100k"`. |
+
+Every command gets exactly one report. A failed report has the shape `{"status": "fail", "node_id": 5, "reason": "..."}`. `node_id` is present once it could be read from the command. See the [failure reasons](#priority-routing-failure-reasons).
+
+### NETWORK_NODE_PRIORITY_ROUTE_SET
+
+**Command:**
+```sh
+zpc/<home_id>/Network/Node/PriorityRoute/Set
+```
+
+**Payload:**
+```json
+{
+  "node_id": 5,
+  "repeaters": [2, 3],
+  "speed": "100k"
+}
+```
+
+Stores the application priority route for the node on the controller. ZPC then reads the route back from the controller and reports it.
+
+**Report (published by ZPC):**
+```sh
+zpc/<home_id>/Network/Node/PriorityRoute/Set/Report
+```
+
+**Payload (success):**
+```json
+{
+  "status": "success",
+  "node_id": 5,
+  "type": "application",
+  "repeaters": [2, 3],
+  "speed": "100k"
+}
+```
+
+The report shows what the controller stored, not what was asked. The controller may choose another speed, for example 100k in regions with three channels, and 40k for FLiRS nodes. A different speed is not an error.
+
+If the controller holds a route that is not the application priority route, or other repeaters than the ones set, the report is `{"status": "fail", "reason": "route_not_applied"}`. ZPC then puts back the application priority route the node had before the Set. If the node had none, ZPC clears the priority route so that the controller learns routes again. The report also has the `type`, `repeaters` and `speed` of the route the controller holds after that.
+
+### NETWORK_NODE_PRIORITY_ROUTE_GET
+
+**Command:**
+```sh
+zpc/<home_id>/Network/Node/PriorityRoute/Get
+```
+
+**Payload:**
+```json
+{
+  "node_id": 5
+}
+```
+
+Reads the best route the controller holds for the node.
+
+**Report (published by ZPC):**
+```sh
+zpc/<home_id>/Network/Node/PriorityRoute/Get/Report
+```
+
+**Payload:**
+```json
+{
+  "status": "success",
+  "node_id": 5,
+  "type": "application",
+  "repeaters": [2, 3],
+  "speed": "100k"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | string | `"application"` for a priority route set by a client, `"last_working"`, `"next_to_last_working"` for routes the controller learned, or `"none"`. |
+| `repeaters` | array of numbers | The repeaters of the route. Omitted when `type` is `"none"`. |
+| `speed` | string | The speed of the route. Omitted when `type` is `"none"`. |
+
+### NETWORK_NODE_PRIORITY_ROUTE_CLEAR
+
+**Command:**
+```sh
+zpc/<home_id>/Network/Node/PriorityRoute/Clear
+```
+
+**Payload:**
+```json
+{
+  "node_id": 5
+}
+```
+
+Releases the application priority route of the node. The controller goes back to learning routes on its own.
+
+**Report (published by ZPC):**
+```sh
+zpc/<home_id>/Network/Node/PriorityRoute/Clear/Report
+```
+
+**Payload:**
+```json
+{
+  "status": "success",
+  "node_id": 5
+}
+```
+
+### NETWORK_NODE_PRIORITY_RETURN_ROUTE_SET
+
+**Command:**
+```sh
+zpc/<home_id>/Network/Node/PriorityReturnRoute/Set
+```
+
+**Payload:**
+```json
+{
+  "node_id": 7,
+  "destination_node_id": 1,
+  "repeaters": [4],
+  "speed": "40k"
+}
+```
+
+Assigns a priority return route to the end device `node_id`: the route it uses to send to `destination_node_id`.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `destination_node_id` | number or string | Optional. A node of the network, or ZPC. Defaults to the node ID of ZPC. The destination cannot be `node_id`. ZPC is assumed to be the SUC, so a route to ZPC is assigned as the SUC return route. |
+
+The report is published when the controller finishes the assignment, which can take a while. A request that is refused right away gets its failure report at once.
+
+- **Always listening and FLiRS nodes:** assigned immediately. The controller beams to a FLiRS node as part of the transmission.
+- **Sleeping (Wake Up) nodes:** the controller sends the frames at once and does not wait for the node, so ZPC holds the request until the node's next Wake Up Notification and assigns it then. The hold is persistent, so it survives a restart of ZPC. While held, a new request of the same kind for the same node and destination replaces the held one, and the replaced request is reported as `superseded`. Held requests are assigned in the order they were made, and a replacing request counts as the newest. A held request is reported as `timeout` if the node is marked offline, and as `node_not_found` if the node is removed.
+- **Busy controller:** the controller allows one assignment or delete at a time. It cannot run during inclusion, exclusion or another assignment, so these requests are queued and a full queue is reported as `busy`.
+
+**Report (published by ZPC):**
+```sh
+zpc/<home_id>/Network/Node/PriorityReturnRoute/Set/Report
+```
+
+**Payload (success):**
+```json
+{
+  "status": "success",
+  "node_id": 7,
+  "destination_node_id": 1,
+  "repeaters": [4],
+  "speed": "40k"
+}
+```
+
+**Payload (fail):**
+```json
+{
+  "status": "fail",
+  "node_id": 7,
+  "reason": "operation_failed"
+}
+```
+
+The controller sends the assignment as several frames, and the first one that fails stops the operation. The node can then hold some of the routes without the priority one. ZPC reports `operation_failed` and does not remember the route.
+
+### NETWORK_NODE_PRIORITY_RETURN_ROUTE_GET
+
+**Command:**
+```sh
+zpc/<home_id>/Network/Node/PriorityReturnRoute/Get
+```
+
+**Payload:**
+```json
+{
+  "node_id": 7
+}
+```
+
+Reports the priority return routes ZPC assigned to the node. Return routes live in the end device and there is no way to read them back, so this is ZPC's own record, stored in its database. It is not read from the device, and it does not list the ordinary return routes that the controller calculated on its own.
+
+ZPC drops the record of a node when the routes on the device change: when the node is removed or included again, when ZPC deletes or reassigns the return routes of the node (including its own assignments, for example for an association), and when an assignment fails. ZPC does not assign a dropped route again. Set it again if it is still wanted.
+
+**Report (published by ZPC):**
+```sh
+zpc/<home_id>/Network/Node/PriorityReturnRoute/Get/Report
+```
+
+**Payload:**
+```json
+{
+  "status": "success",
+  "node_id": 7,
+  "source": "zpc_record",
+  "routes": [
+    {
+      "destination_node_id": 1,
+      "repeaters": [4],
+      "speed": "40k"
+    }
+  ]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `source` | string | Always `"zpc_record"`. |
+| `routes` | array | The priority return routes ZPC holds for the node. Empty if there are none. |
+
+### NETWORK_NODE_RETURN_ROUTE_DELETE
+
+**Command:**
+```sh
+zpc/<home_id>/Network/Node/ReturnRoute/Delete
+```
+
+**Payload:**
+```json
+{
+  "node_id": 7
+}
+```
+
+Deletes the ordinary return routes stored on the end device. The return route to the SUC is stored separately, so use [`NETWORK_NODE_RETURN_ROUTE_DELETE_SUC`](#network_node_return_route_delete_suc) for that one. Delete does not assign new routes. To replace a priority return route, delete and then set it again.
+
+The same rules as for [`NETWORK_NODE_PRIORITY_RETURN_ROUTE_SET`](#network_node_priority_return_route_set) apply to sleeping nodes and to a busy controller. On success, ZPC drops the records of the routes that were deleted.
+
+**Report (published by ZPC):**
+```sh
+zpc/<home_id>/Network/Node/ReturnRoute/Delete/Report
+```
+
+**Payload:**
+```json
+{
+  "status": "success",
+  "node_id": 7
+}
+```
+
+A failure has `"status": "fail"` and a `reason`, for example `operation_failed`.
+
+### NETWORK_NODE_RETURN_ROUTE_DELETE_SUC
+
+**Command:**
+```sh
+zpc/<home_id>/Network/Node/ReturnRoute/DeleteSuc
+```
+
+**Payload:**
+```json
+{
+  "node_id": 7
+}
+```
+
+Deletes the return route to the SUC (ZPC) stored on the end device. Everything else works as for [`NETWORK_NODE_RETURN_ROUTE_DELETE`](#network_node_return_route_delete). On success, ZPC drops the record of the route to ZPC.
+
+**Report (published by ZPC):**
+```sh
+zpc/<home_id>/Network/Node/ReturnRoute/DeleteSuc/Report
+```
+
+**Payload:**
+```json
+{
+  "status": "success",
+  "node_id": 7
+}
+```
+
+### Priority Routing Failure reasons
+
+| Reason | When |
+|--------|------|
+| `invalid_parameter` | The payload is not valid JSON, a field is missing, or a value is out of range. This includes more than four repeaters, a repeater that is not a classic node or that is one of the ends of the route, an unknown speed, and `node_id` that is ZPC. |
+| `node_not_found` | The node, or the destination, is not in the network. Also reported for a held request when the node is removed. |
+| `not_supported` | The node is a Long Range node, or the controller does not support the Serial API commands. |
+| `busy` | Network management is busy or its queue is full. Has an `activity` field with the same [activity values](#network_node_add_report) as Add Report. |
+| `timeout` | The controller did not answer, or a held request was given up on because the node went offline. |
+| `operation_failed` | The controller refused the command or its status was not OK. ZPC logs the status. |
+| `route_not_applied` | Only for [`NETWORK_NODE_PRIORITY_ROUTE_SET`](#network_node_priority_route_set): the controller does not hold the route that was set. |
+| `superseded` | Only for return route requests: a request held for a sleeping node was replaced by a newer one. |

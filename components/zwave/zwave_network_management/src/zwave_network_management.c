@@ -337,6 +337,37 @@ sl_status_t zwave_network_management_assign_return_route(zwave_node_id_t node_id
     return zwave_network_management_return_route_add_to_queue(&assign_return_request);
 }
 
+sl_status_t zwave_network_management_request_return_route(const zwave_network_management_return_route_request_t *request)
+{
+    if (zwave_controller_is_reset_ongoing()) {
+        sl_log_debug(LOG_TAG,
+                     "Z-Wave controller is resetting."
+                     "Ignoring Return Route request.\n");
+        return SL_STATUS_FAIL;
+    }
+
+    // Return routes are carried out one at a time, but not next to inclusion,
+    // exclusion or other operations.
+    const zwave_network_management_state_t state = nm_state_load();
+    if (state != NM_IDLE && state != NM_ASSIGNING_RETURN_ROUTE) {
+        sl_log_info(LOG_TAG,
+                    "Network management is not ready for a new operation. "
+                    "Ignoring Return Route request.\n");
+        return SL_STATUS_BUSY;
+    }
+
+    assign_return_route_t queue_entry = {
+      .node_id             = request->node_id,
+      .destination_node_id = request->destination_node_id,
+      .is_client_request   = true,
+      .operation           = request->operation,
+    };
+    memcpy(queue_entry.priority_route, request->priority_route, sizeof(queue_entry.priority_route));
+
+    sl_status_t status = zwave_network_management_return_route_add_to_queue(&queue_entry);
+    return (status == SL_STATUS_FULL) ? SL_STATUS_BUSY : status;
+}
+
 bool zwave_network_management_is_busy()
 {
     if (nm_state_load() != NM_IDLE) {
