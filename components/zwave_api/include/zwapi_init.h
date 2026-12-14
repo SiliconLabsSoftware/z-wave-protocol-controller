@@ -285,6 +285,15 @@ void zwapi_destroy(void);
 int zwapi_reconnect(void);
 
 /**
+ * @brief Leave the suspended state entered by zwapi_enable_auto_program_mode().
+ *
+ * While suspended, Z-Wave API calls from any other thread than the one that
+ * entered the state are refused. zwapi_destroy() and zwapi_init() do not
+ * clear it, so call this once the connection has been re-established.
+ */
+void zwapi_resume(void);
+
+/**
  * @brief Enable logging of serial data to a file.
  *
  * The log will append to the file, it is up to the user to handle log rotation,

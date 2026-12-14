@@ -44,6 +44,16 @@ static bool zwapi_session_connection_lost;
 
 static pthread_mutex_t session_serial_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+// Protected by session_serial_mutex
+static bool zwapi_session_suspended;
+static pthread_t zwapi_session_suspended_owner;
+
+// Must be called with session_serial_mutex held
+static bool is_suspended_for_other_thread(void)
+{
+    return zwapi_session_suspended && !pthread_equal(zwapi_session_suspended_owner, pthread_self());
+}
+
 // Previously named rxQueue_Len in the legacy SerialAPI module
 /**
  Give the number of outstanding packets in zwapi_session_rx_queue
@@ -146,7 +156,13 @@ void zwapi_session_shutdown()
 
 int zwapi_session_restart()
 {
+    pthread_mutex_lock(&session_serial_mutex);
+    if (is_suspended_for_other_thread()) {
+        pthread_mutex_unlock(&session_serial_mutex);
+        return -1;
+    }
     int status = zwapi_connection_restart();
+    pthread_mutex_unlock(&session_serial_mutex);
     if (status <= 0) {
         zwapi_session_notify_connection_lost();
     }
@@ -164,6 +180,10 @@ static void notify_connection_lost_callback(void)
 void zwapi_session_notify_connection_lost(void)
 {
     pthread_mutex_lock(&session_serial_mutex);
+    if (is_suspended_for_other_thread()) {
+        pthread_mutex_unlock(&session_serial_mutex);
+        return;
+    }
     bool notify                   = !zwapi_session_connection_lost;
     zwapi_session_connection_lost = true;
     pthread_mutex_unlock(&session_serial_mutex);
@@ -208,6 +228,10 @@ static bool enqueue_rx_frames(void)
 void zwapi_session_enqueue_rx_frames()
 {
     pthread_mutex_lock(&session_serial_mutex);
+    if (is_suspended_for_other_thread()) {
+        pthread_mutex_unlock(&session_serial_mutex);
+        return;
+    }
     bool connection_lost = enqueue_rx_frames();
     pthread_mutex_unlock(&session_serial_mutex);
     if (connection_lost) {
@@ -230,6 +254,10 @@ static sl_status_t send_frame(uint8_t command, const uint8_t *payload_buffer, ui
 {
     // Drain any pending RX frames before the first attempt.
     pthread_mutex_lock(&session_serial_mutex);
+    if (is_suspended_for_other_thread()) {
+        pthread_mutex_unlock(&session_serial_mutex);
+        return SL_STATUS_BUSY;
+    }
     bool connection_lost = enqueue_rx_frames();
     bool unavailable     = connection_lost || zwapi_session_connection_lost;
     pthread_mutex_unlock(&session_serial_mutex);
@@ -244,6 +272,10 @@ static sl_status_t send_frame(uint8_t command, const uint8_t *payload_buffer, ui
     bool only_timeouts                   = true;
     for (int i = 0; i < MAX_TRANSMISSION_RETRIES; i++) {
         pthread_mutex_lock(&session_serial_mutex);
+        if (is_suspended_for_other_thread()) {
+            pthread_mutex_unlock(&session_serial_mutex);
+            return SL_STATUS_BUSY;
+        }
         if (zwapi_session_connection_lost) {
             pthread_mutex_unlock(&session_serial_mutex);
             return SL_STATUS_FAIL;
@@ -331,6 +363,10 @@ static sl_status_t send_frame(uint8_t command, const uint8_t *payload_buffer, ui
             zwapi_timestamp_get(&retry_timer, 20);
             while (!zwapi_is_timestamp_elapsed(&retry_timer)) {
                 pthread_mutex_lock(&session_serial_mutex);
+                if (is_suspended_for_other_thread()) {
+                    pthread_mutex_unlock(&session_serial_mutex);
+                    return SL_STATUS_BUSY;
+                }
                 connection_lost = enqueue_rx_frames();
                 pthread_mutex_unlock(&session_serial_mutex);
                 if (connection_lost) {
@@ -367,6 +403,9 @@ sl_status_t zwapi_session_send_frame_with_response(uint8_t command, const uint8_
     sl_status_t send_frame_status = send_frame(command, payload_buffer, payload_buffer_length);
 
     sl_status_t result = SL_STATUS_FAIL;
+    if (send_frame_status == SL_STATUS_BUSY) {
+        return send_frame_status;
+    }
     if (send_frame_status != SL_STATUS_OK) {
         sl_log_warning(LOG_TAG, "The frame was not ACK'ed\n");
         return result;
@@ -425,10 +464,14 @@ sl_status_t zwapi_session_send_frame_with_response(uint8_t command, const uint8_
     return result;
 }
 
-sl_status_t zwapi_session_send_frame_no_ack(uint8_t command, const uint8_t *payload_buffer, uint8_t payload_buffer_length)
+static sl_status_t send_frame_no_ack(uint8_t command, const uint8_t *payload_buffer, uint8_t payload_buffer_length, bool suspend)
 {
     // First check for incoming frames
     pthread_mutex_lock(&session_serial_mutex);
+    if (is_suspended_for_other_thread()) {
+        pthread_mutex_unlock(&session_serial_mutex);
+        return SL_STATUS_BUSY;
+    }
     bool connection_lost = enqueue_rx_frames();
     bool unavailable     = connection_lost || zwapi_session_connection_lost;
     if (unavailable) {
@@ -441,12 +484,35 @@ sl_status_t zwapi_session_send_frame_no_ack(uint8_t command, const uint8_t *payl
 
     // Send our command
     zwapi_connection_status_t connection_status = zwapi_connection_tx(command, FRAME_TYPE_REQUEST, payload_buffer, payload_buffer_length, false);
+    // Suspending in the same critical section as the write keeps every other
+    // thread off the port from the moment the frame is sent.
+    if (suspend && connection_status != ZWAPI_CONNECTION_STATUS_CONNECTION_LOST) {
+        zwapi_session_suspended       = true;
+        zwapi_session_suspended_owner = pthread_self();
+    }
     pthread_mutex_unlock(&session_serial_mutex);
     if (connection_status == ZWAPI_CONNECTION_STATUS_CONNECTION_LOST) {
         zwapi_session_notify_connection_lost();
         return SL_STATUS_FAIL;
     }
     return SL_STATUS_OK;
+}
+
+sl_status_t zwapi_session_send_frame_no_ack(uint8_t command, const uint8_t *payload_buffer, uint8_t payload_buffer_length)
+{
+    return send_frame_no_ack(command, payload_buffer, payload_buffer_length, false);
+}
+
+sl_status_t zwapi_session_send_frame_no_ack_and_suspend(uint8_t command, const uint8_t *payload_buffer, uint8_t payload_buffer_length)
+{
+    return send_frame_no_ack(command, payload_buffer, payload_buffer_length, true);
+}
+
+void zwapi_session_resume(void)
+{
+    pthread_mutex_lock(&session_serial_mutex);
+    zwapi_session_suspended = false;
+    pthread_mutex_unlock(&session_serial_mutex);
 }
 
 void zwapi_session_flush_queue(void)
