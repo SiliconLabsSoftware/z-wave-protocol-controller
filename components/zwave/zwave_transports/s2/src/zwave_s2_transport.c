@@ -190,6 +190,21 @@ static bool s2_is_inclusion_bootstrap_egress(void)
     return state.inclusion_in_progress;
 }
 
+// Set by S2_get_commands_supported, consumed by the next S2_send_frame.
+// The on-air frame is Message Encapsulation, so S2_send_frame cannot see command 0x0E.
+static bool s2_commands_supported_report_pending;
+
+static uint8_t s2_standalone_number_of_responses(void)
+{
+    if (s2_is_inclusion_bootstrap_egress()) {
+        return 1;
+    }
+    if (s2_commands_supported_report_pending) {
+        return 0;
+    }
+    return 1;
+}
+
 static uint8_t encapsulation_to_class(zwave_controller_encapsulation_scheme_t encap)
 {
     switch (encap) {
@@ -327,6 +342,7 @@ void S2_get_commands_supported(node_t lnode, uint8_t class_id, const uint8_t **c
     } else {
         *length = 0;
     }
+    s2_commands_supported_report_pending = true;
 }
 
 void S2_send_done_event(struct S2 *ctxt, s2_tx_status_t status)
@@ -394,10 +410,14 @@ uint8_t S2_send_frame(struct S2 *ctxt, const s2_connection_t *conn, uint8_t *buf
     info.local.node_id  = conn->l_node;
     info.remote.node_id = conn->r_node;
 
-    // If there is no parent frame, S2 will fallback on these settings (e.g. inclusion S2 frames)
-    options.qos_priority        = ZWAVE_TX_QOS_RECOMMENDED_TIMING_CRITICAL_PRIORITY;
-    options.number_of_responses = 1;
-    options.discard_timeout_ms  = 0;
+    // If there is no parent frame, S2 falls back on these settings. Standalone
+    // encrypted requests (NLS Get, etc.) still expect a report. Commands
+    // Supported Report is a reply and must not arm BACKOFF_CURRENT_SESSION_ID.
+    // Nonce Get is handled below.
+    options.qos_priority                 = ZWAVE_TX_QOS_RECOMMENDED_TIMING_CRITICAL_PRIORITY;
+    options.number_of_responses          = s2_standalone_number_of_responses();
+    s2_commands_supported_report_pending = false;
+    options.discard_timeout_ms           = 0;
 
     // If the call initiated from outside S2, the parent frame options will take precedence.
     options.transport.valid_parent_session_id = state.valid_parent_session_id;
@@ -458,11 +478,13 @@ uint8_t S2_send_frame_no_cb(struct S2 *ctxt, const s2_connection_t *conn, uint8_
     zwave_controller_connection_info_t info = {};
     zwave_tx_options_t options              = {};
 
-    info.encapsulation          = ZWAVE_CONTROLLER_ENCAPSULATION_NONE;
-    info.local.node_id          = conn->l_node;
-    info.remote.node_id         = conn->r_node;
-    options.number_of_responses = 1;
-    options.discard_timeout_ms  = NONCE_REP_TIME;
+    info.encapsulation  = ZWAVE_CONTROLLER_ENCAPSULATION_NONE;
+    info.local.node_id  = conn->l_node;
+    info.remote.node_id = conn->r_node;
+    // Same reply rule as S2_send_frame. Nonce Get overrides this below.
+    options.number_of_responses          = s2_standalone_number_of_responses();
+    s2_commands_supported_report_pending = false;
+    options.discard_timeout_ms           = NONCE_REP_TIME;
     // Nonce report have to be delivered really quick. We up their OoS to be 10 levels
     // above an S2 bootstrapping. They take precedence over anything else.
     options.qos_priority = ZWAVE_TX_QOS_RECOMMENDED_TIMING_CRITICAL_PRIORITY + (10 * ZWAVE_TX_RECOMMENDED_QOS_GAP);
@@ -889,9 +911,10 @@ void zwave_s2_transport_init()
     state.parent_session_id       = NULL;
     state.valid_parent_session_id = false;
     memset(state.last_frame_data, 0, sizeof(state.last_frame_data));
-    state.last_frame_data_length    = 0;
-    state.current_transmission_type = SINGLECAST;
-    state.inclusion_in_progress     = false;
+    state.last_frame_data_length         = 0;
+    state.current_transmission_type      = SINGLECAST;
+    state.inclusion_in_progress          = false;
+    s2_commands_supported_report_pending = false;
     zwave_s2_transport_unlock();
 }
 
