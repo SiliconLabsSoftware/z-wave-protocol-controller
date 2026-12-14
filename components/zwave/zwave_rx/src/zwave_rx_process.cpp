@@ -27,6 +27,7 @@
 #include <errno.h>
 #include <cstring>
 #include <memory>
+#include <chrono>
 
 #define LOG_TAG "zwave_rx_process"
 
@@ -66,28 +67,9 @@ namespace zwave_component
         // Enable serial log before init, so we can see initialization frames too
         rx_init_status = zwapi_log_to_file_enable(zpc_get_config()->connection_log_file);
 
-        // Configure type
-        const zwapi_connection_params_t connection_params = {
-          .serial_port = zpc_get_config()->serial_port,
-          .ip_address  = zpc_get_config()->ip_address,
-          .ip_port     = zpc_get_config()->ip_port,
-        };
-
         // Now initialize the serial port
         if (SL_STATUS_OK == rx_init_status) {
-            zwave_rf_region_t rf_region = ZWAVE_RF_REGION_UNDEFINED;
-            // Validated in zpc_config_fixt_setup; failure here is defensive only.
-            if (zwave_rf_region_config_from_string(zpc_get_config()->zwave_rf_region, &rf_region) != SL_STATUS_OK) {
-                sl_log_error(LOG_TAG, "Invalid zpc.rf_region '%s'", zpc_get_config()->zwave_rf_region);
-                return SL_STATUS_FAIL;
-            }
-            zwave_lr_channel_t lr_channel = ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED;
-            // Validated in zpc_config_fixt_setup; an empty value leaves the module unchanged.
-            if (zpc_get_config()->zwave_lr_channel[0] != '\0' && zwave_lr_channel_config_from_string(zpc_get_config()->zwave_lr_channel, &lr_channel) != SL_STATUS_OK) {
-                sl_log_error(LOG_TAG, "Invalid zpc.lr_channel '%s'", zpc_get_config()->zwave_lr_channel);
-                return SL_STATUS_FAIL;
-            }
-            rx_init_status = zwave_rx_init(&connection_params, &zpc_connection_fd, zpc_get_config()->zwave_normal_tx_power_dbm, zpc_get_config()->zwave_measured_0dbm_power, zpc_get_config()->zwave_max_lr_tx_power_dbm, static_cast<zwave_controller_region_t>(rf_region), lr_channel);
+            rx_init_status = connect_to_ncp();
         }
 
         if (SL_STATUS_OK != rx_init_status) {
@@ -96,6 +78,62 @@ namespace zwave_component
 
         initialized = true;
         return SL_STATUS_OK;
+    }
+
+    sl_status_t zwave_rx_process::connect_to_ncp()
+    {
+        // Configure type
+        const zwapi_connection_params_t connection_params = {
+          .serial_port = zpc_get_config()->serial_port,
+          .ip_address  = zpc_get_config()->ip_address,
+          .ip_port     = zpc_get_config()->ip_port,
+        };
+
+        zwave_rf_region_t rf_region = ZWAVE_RF_REGION_UNDEFINED;
+        // Validated in zpc_config_fixt_setup; failure here is defensive only.
+        if (zwave_rf_region_config_from_string(zpc_get_config()->zwave_rf_region, &rf_region) != SL_STATUS_OK) {
+            sl_log_error(LOG_TAG, "Invalid zpc.rf_region '%s'", zpc_get_config()->zwave_rf_region);
+            return SL_STATUS_FAIL;
+        }
+        zwave_lr_channel_t lr_channel = ZWAVE_LONG_RANGE_CHANNEL_NOT_SUPPORTED;
+        // Validated in zpc_config_fixt_setup; an empty value leaves the module unchanged.
+        if (zpc_get_config()->zwave_lr_channel[0] != '\0' && zwave_lr_channel_config_from_string(zpc_get_config()->zwave_lr_channel, &lr_channel) != SL_STATUS_OK) {
+            sl_log_error(LOG_TAG, "Invalid zpc.lr_channel '%s'", zpc_get_config()->zwave_lr_channel);
+            return SL_STATUS_FAIL;
+        }
+        return zwave_rx_init(&connection_params, &zpc_connection_fd, zpc_get_config()->zwave_normal_tx_power_dbm, zpc_get_config()->zwave_measured_0dbm_power, zpc_get_config()->zwave_max_lr_tx_power_dbm, static_cast<zwave_controller_region_t>(rf_region), lr_channel);
+    }
+
+    sl_status_t zwave_rx_process::release_port()
+    {
+        port_released          = false;
+        port_release_requested = true;
+        while (!port_released) {
+            if (should_stop() || threading::threading::is_kill_switch_activated()) {
+                return SL_STATUS_FAIL;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return SL_STATUS_OK;
+    }
+
+    sl_status_t zwave_rx_process::reconnect()
+    {
+        reconnecting = true;
+        zwapi_destroy();
+        sl_status_t status = connect_to_ncp();
+        if (status == SL_STATUS_OK) {
+            zwapi_resume();
+            api_restart_pending    = true;
+            port_release_requested = false;
+        }
+        reconnecting = false;
+        return status;
+    }
+
+    bool zwave_rx_process::is_reconnecting() const
+    {
+        return reconnecting;
     }
 
     int zwave_rx_process::shutdown()
@@ -128,6 +166,16 @@ namespace zwave_component
         // Check if we should stop before doing any work
         if (should_stop() || threading::threading::is_kill_switch_activated()) {
             return;
+        }
+
+        if (port_release_requested) {
+            port_released = true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            return;
+        }
+
+        if (api_restart_pending.exchange(false)) {
+            zwave_rx_on_zwave_api_started();
         }
 
         pollfd pfd = {zpc_connection_fd, POLLIN, 0};
@@ -214,6 +262,10 @@ void zwave_rx_process_request_poll(void)
 
 void zwave_rx_process_on_connection_lost(void)
 {
+    if (zwave_rx_process_instance != nullptr && zwave_rx_process_instance->is_reconnecting()) {
+        sl_log_warning(LOG_TAG, "Z-Wave API connection lost during NCP reconnect.");
+        return;
+    }
     sl_log_critical(LOG_TAG, "Z-Wave API connection lost. Shutting down ZPC.");
     threading::threading::kill_switch_activate();
 }

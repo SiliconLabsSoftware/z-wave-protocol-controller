@@ -1,6 +1,7 @@
 SET(SOURCE_LIST "src/zwave_rx.c"
                 "src/zwave_rx_callbacks.c"
-                "src/zwave_rx_process.cpp")
+                "src/zwave_rx_process.cpp"
+                "src/zwave_rx_ncp_link.cpp")
 
 # Library
 add_library(zwave_rx ${SOURCE_LIST} src/zwave_rx_zwapi_callbacks.c)
