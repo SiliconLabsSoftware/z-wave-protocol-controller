@@ -1016,7 +1016,7 @@ static void zwave_tx_process_drop_remaining_sessions()
     }
 }
 
-static void zwave_tx_process_flush_queue_on_process_thread()
+static void zwave_tx_process_flush_queue_on_process_thread(zwave_tx_flush_callback_t callback)
 {
     // Shortcut any active back-off so remaining sessions can be aborted below.
     // Do NOT return early: other sessions may still be in the queue.
@@ -1055,11 +1055,16 @@ static void zwave_tx_process_flush_queue_on_process_thread()
         }
     }
 
+    const bool sessions_remained = !tx_queue.empty();
     sl_log_info(LOG_TAG, "Reset step: Tx Queue flush completed");
-    zwave_controller_on_reset_step_complete(ZWAVE_CONTROLLER_TX_FLUSH_RESET_STEP_PRIORITY);
+    if (callback != nullptr) {
+        callback(sessions_remained);
+    } else {
+        zwave_controller_on_reset_step_complete(ZWAVE_CONTROLLER_TX_FLUSH_RESET_STEP_PRIORITY);
+    }
 }
 
-sl_status_t zwave_tx_process_flush_queue_reset_step()
+sl_status_t zwave_tx_process_flush_queue(zwave_tx_flush_callback_t callback)
 {
     sl_log_info(LOG_TAG, "Reset step: Initiating flush of the Tx Queue");
 
@@ -1069,9 +1074,14 @@ sl_status_t zwave_tx_process_flush_queue_reset_step()
 
     // Always post to the process thread, including the empty case: a concurrent
     // send_data can enqueue after this check. The worker re-drains and then
-    // signals reset-step complete.
-    zwave_tx_process_post_event(ZWAVE_TX_FLUSH_QUEUE, nullptr);
+    // signals reset-step complete (or calls the callback).
+    zwave_tx_process_post_event(ZWAVE_TX_FLUSH_QUEUE, reinterpret_cast<void *>(callback));
     return SL_STATUS_OK;
+}
+
+sl_status_t zwave_tx_process_flush_queue_reset_step()
+{
+    return zwave_tx_process_flush_queue(nullptr);
 }
 
 void zwave_tx_process_check_queue()
@@ -1372,7 +1382,7 @@ namespace zwave_component
                 free_frame_received_event_data(payload);
             }
         } else if (event.event_type == ZWAVE_TX_FLUSH_QUEUE) {
-            zwave_tx_process_flush_queue_on_process_thread();
+            zwave_tx_process_flush_queue_on_process_thread(reinterpret_cast<zwave_tx_flush_callback_t>(event.data));
         } else if (event.event_type == ZWAVE_TX_EXPECTED_FRAMES_UPDATED) {
             if ((ZWAVE_TX_STATE_BACKOFF == state) && (BACKOFF_EXPECTED_ADDITIONAL_FRAMES == backoff_reason) && (expected_incoming_frames.empty())) {
                 sl_log_debug(LOG_TAG, "Expecting no more additional frames.");

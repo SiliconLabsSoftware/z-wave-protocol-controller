@@ -17,6 +17,7 @@
 #include "component_connector_common_events.hpp"
 #include "zwave_controller_callbacks.h"
 #include "zwave_network_management.h"
+#include "zwave_tx_process.h"
 #include "zwave_network_management_remove_failed_report.h"
 #include "zwave_command_class_utils.hpp"
 #include "zpc_attribute_store_network_helper.h"
@@ -76,6 +77,11 @@ sl_status_t system_events::initialize()
     if (status != SL_STATUS_OK) {
         sl_log_error(LOG_TAG.data(), "Failed to register factory-reset notification step: %d", status);
     }
+
+    component_connector connector;
+    connector.connect_typed<zwave_command_class::component_connector_common_events_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_TX_QUEUE_FLUSH_REQUESTED, []() { zwave_tx_process_flush_queue(&system_events::on_tx_queue_flushed); });
+    connector.connect_typed<zwave_command_class::component_connector_common_events_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_TX_QUEUE_REOPEN_REQUESTED, []() { zwave_tx_process_open_tx_queue(); });
+    connector.connect_typed<zwave_command_class::component_connector_common_events_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_NETWORK_INFORMATION_REFRESH_REQUESTED, []() { zwave_network_management_refresh_network_information(); });
     return status;
 }
 
@@ -198,6 +204,15 @@ sl_status_t system_events::on_factory_reset_step()
     // handler.
     factory_reset_pending.store(true);
     return SL_STATUS_NOT_AVAILABLE;
+}
+
+void system_events::on_tx_queue_flushed(bool sessions_remained)
+{
+    zwave_command_class::component_connector_tx_queue_flush_complete_payload_t payload;
+    payload.sessions_remained = sessions_remained;
+
+    component_connector connector;
+    connector.fire_event(static_cast<uint32_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_TX_QUEUE_FLUSH_COMPLETE), payload);
 }
 
 void system_events::on_node_exclusion_started(zwave_node_id_t node_id)
