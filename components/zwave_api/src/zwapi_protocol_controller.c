@@ -218,6 +218,30 @@ sl_status_t zwapi_assign_return_route(zwave_node_id_t bSrcNodeID, zwave_node_id_
     return SL_STATUS_FAIL;
 }
 
+sl_status_t zwapi_assign_priority_return_route(zwave_node_id_t bSrcNodeID, zwave_node_id_t bDstNodeID, const uint8_t *pPriorityRoute, void (*completedFunc)(uint8_t bStatus))
+{
+    uint8_t func_id;
+    uint8_t response_length                     = 0;
+    uint8_t index                               = 0;
+    uint8_t request_buffer[REQUEST_BUFFER_SIZE] = {0};
+    uint8_t response_buffer[FRAME_LENGTH_MAX]   = {0};
+    func_id                                     = (completedFunc == NULL ? 0 : 0x03);
+    zwapi_write_node_id(request_buffer, &index, bSrcNodeID);
+    zwapi_write_node_id(request_buffer, &index, bDstNodeID);
+    memcpy(&request_buffer[index], pPriorityRoute, ROUTECACHE_LINE_SIZE);
+    index += ROUTECACHE_LINE_SIZE;
+    request_buffer[index++] = func_id;
+    ZWAPI_CALLBACK_STORE(zwapi_assign_return_route_callback, completedFunc);
+
+    sl_status_t send_command_status = zwapi_send_command_with_response(FUNC_ID_ZW_ASSIGN_PRIORITY_RETURN_ROUTE, request_buffer, index, response_buffer, &response_length);
+
+    if (send_command_status == SL_STATUS_OK && response_length > IDX_DATA && response_buffer[IDX_DATA] == ZW_COMMAND_RETURN_VALUE_TRUE) {
+        return SL_STATUS_OK;
+    }
+
+    return SL_STATUS_FAIL;
+}
+
 sl_status_t zwapi_delete_return_route(zwave_node_id_t nodeID, void (*completedFunc)(uint8_t))
 {
     uint8_t func_id;
@@ -252,6 +276,29 @@ sl_status_t zwapi_assign_suc_return_route(zwave_node_id_t bSrcNodeID, void (*com
     ZWAPI_CALLBACK_STORE(zwapi_assign_suc_return_route_callback, completedFunc);
 
     sl_status_t send_command_status = zwapi_send_command_with_response(FUNC_ID_ZW_ASSIGN_SUC_RETURN_ROUTE, request_buffer, index, response_buffer, &response_length);
+
+    if (send_command_status == SL_STATUS_OK && response_length > IDX_DATA && response_buffer[IDX_DATA] == ZW_COMMAND_RETURN_VALUE_TRUE) {
+        return SL_STATUS_OK;
+    }
+
+    return SL_STATUS_FAIL;
+}
+
+sl_status_t zwapi_assign_priority_suc_return_route(zwave_node_id_t bSrcNodeID, const uint8_t *pPriorityRoute, void (*completedFunc)(uint8_t bStatus))
+{
+    uint8_t func_id;
+    uint8_t response_length                     = 0;
+    uint8_t index                               = 0;
+    uint8_t request_buffer[REQUEST_BUFFER_SIZE] = {0};
+    uint8_t response_buffer[FRAME_LENGTH_MAX]   = {0};
+    func_id                                     = (completedFunc == NULL ? 0 : 0x03);
+    zwapi_write_node_id(request_buffer, &index, bSrcNodeID);
+    memcpy(&request_buffer[index], pPriorityRoute, ROUTECACHE_LINE_SIZE);
+    index += ROUTECACHE_LINE_SIZE;
+    request_buffer[index++] = func_id;
+    ZWAPI_CALLBACK_STORE(zwapi_assign_suc_return_route_callback, completedFunc);
+
+    sl_status_t send_command_status = zwapi_send_command_with_response(FUNC_ID_ZW_ASSIGN_PRIORITY_SUC_RETURN_ROUTE, request_buffer, index, response_buffer, &response_length);
 
     if (send_command_status == SL_STATUS_OK && response_length > IDX_DATA && response_buffer[IDX_DATA] == ZW_COMMAND_RETURN_VALUE_TRUE) {
         return SL_STATUS_OK;
@@ -538,7 +585,7 @@ sl_status_t zwapi_set_max_source_route(uint8_t maxRouteTries)
     return SL_STATUS_FAIL;
 }
 
-uint8_t zwapi_get_priority_route(zwave_node_id_t bNodeID, uint8_t *pLastWorkingRoute)
+sl_status_t zwapi_get_priority_route(zwave_node_id_t bNodeID, uint8_t *pRouteType, uint8_t *pLastWorkingRoute)
 {
     uint8_t response_length                     = 0;
     uint8_t index                               = 0;
@@ -546,41 +593,83 @@ uint8_t zwapi_get_priority_route(zwave_node_id_t bNodeID, uint8_t *pLastWorkingR
     uint8_t response_buffer[FRAME_LENGTH_MAX]   = {0};
     zwapi_write_node_id(request_buffer, &index, bNodeID);
 
-    sl_status_t send_command_status = zwapi_send_command_with_response(FUNC_ID_ZW_GET_LAST_WORKING_ROUTE, request_buffer, index, response_buffer, &response_length);
-
-    if (send_command_status == SL_STATUS_OK && response_length > (IDX_DATA + 6)) {
-        index                            = IDX_DATA;
-        zwave_node_id_t response_node_id = zwapi_read_node_id(response_buffer, &index);
-        if (bNodeID == response_node_id) {
-            memcpy(pLastWorkingRoute, &response_buffer[IDX_DATA + 2], 5);
-            return response_buffer[IDX_DATA + 1];
-        }
+    sl_status_t send_command_status = zwapi_send_command_with_response(FUNC_ID_ZW_GET_PRIORITY_ROUTE, request_buffer, index, response_buffer, &response_length);
+    if (send_command_status != SL_STATUS_OK) {
+        return send_command_status;
     }
-    // FIXME: ZW_PRIORITY_ROUTE_* codes are missing a define for
-    // "No Priority Route found for NodeID", which is 0
-    return 0;
+
+    // Response data: node ID (1 or 2 bytes) | route type | route
+    const uint8_t node_id_size = (NODEID_16BITS == zwapi_get_node_id_basetype()) ? 2 : 1;
+    if (response_length < (IDX_DATA + node_id_size + 1 + ROUTECACHE_LINE_SIZE)) {
+        return SL_STATUS_FAIL;
+    }
+    index                            = IDX_DATA;
+    zwave_node_id_t response_node_id = zwapi_read_node_id(response_buffer, &index);
+    if (bNodeID != response_node_id) {
+        return SL_STATUS_FAIL;
+    }
+    *pRouteType = response_buffer[index++];
+    memcpy(pLastWorkingRoute, &response_buffer[index], ROUTECACHE_LINE_SIZE);
+    return SL_STATUS_OK;
+}
+
+bool zwapi_supports_priority_route(void)
+{
+    return zwapi_support_command_func(FUNC_ID_ZW_GET_PRIORITY_ROUTE) && zwapi_support_command_func(FUNC_ID_ZW_SET_PRIORITY_ROUTE);
+}
+
+bool zwapi_supports_priority_return_route(void)
+{
+    return zwapi_support_command_func(FUNC_ID_ZW_ASSIGN_PRIORITY_RETURN_ROUTE) && zwapi_support_command_func(FUNC_ID_ZW_ASSIGN_PRIORITY_SUC_RETURN_ROUTE);
+}
+
+/**
+ * @brief Sends Serial API command 0x93, which sets the application priority
+ * route when a route is given and clears it when the route is NULL. The chip
+ * tells the two apart by the length of the request.
+ */
+static sl_status_t zwapi_send_set_priority_route(zwave_node_id_t bNodeID, const uint8_t *pPriorityRoute)
+{
+    uint8_t response_length                     = 0;
+    uint8_t index                               = 0;
+    uint8_t request_buffer[REQUEST_BUFFER_SIZE] = {0};
+    uint8_t response_buffer[FRAME_LENGTH_MAX]   = {0};
+    zwapi_write_node_id(request_buffer, &index, bNodeID);
+    if (pPriorityRoute != NULL) {
+        memcpy(&request_buffer[index], pPriorityRoute, ROUTECACHE_LINE_SIZE);
+        index += ROUTECACHE_LINE_SIZE;
+    }
+
+    sl_status_t send_command_status = zwapi_send_command_with_response(FUNC_ID_ZW_SET_PRIORITY_ROUTE, request_buffer, index, response_buffer, &response_length);
+
+    // Response data: node ID (1 or 2 bytes) | routeUpdated
+    const uint8_t node_id_size = (NODEID_16BITS == zwapi_get_node_id_basetype()) ? 2 : 1;
+    if (send_command_status == SL_STATUS_OK && response_length > (IDX_DATA + node_id_size) && response_buffer[IDX_DATA + node_id_size] == ZW_COMMAND_RETURN_VALUE_TRUE) {
+        return SL_STATUS_OK;
+    }
+
+    // In 16-bit node ID mode the chip always answers with 2 bytes, so the node ID takes the
+    // whole response and routeUpdated is cut off. The chip may well have done the job, but
+    // the response cannot tell, so say that and let the caller read the route back.
+    if (send_command_status == SL_STATUS_OK && NODEID_16BITS == zwapi_get_node_id_basetype() && response_length == (IDX_DATA + node_id_size)) {
+        return SL_STATUS_NOT_AVAILABLE;
+    }
+
+    return SL_STATUS_FAIL;
 }
 
 sl_status_t zwapi_set_priority_route(zwave_node_id_t bNodeID, const uint8_t *pLastWorkingRoute)
 {
-    uint8_t response_length                     = 0;
-    uint8_t index                               = 0;
-    uint8_t request_buffer[REQUEST_BUFFER_SIZE] = {0};
-    uint8_t response_buffer[FRAME_LENGTH_MAX]   = {0};
-    zwapi_write_node_id(request_buffer, &index, bNodeID);
-    request_buffer[index++] = pLastWorkingRoute[0];
-    request_buffer[index++] = pLastWorkingRoute[1];
-    request_buffer[index++] = pLastWorkingRoute[2];
-    request_buffer[index++] = pLastWorkingRoute[3];
-    request_buffer[index++] = pLastWorkingRoute[4];
-
-    sl_status_t send_command_status = zwapi_send_command_with_response(FUNC_ID_ZW_SET_LAST_WORKING_ROUTE, request_buffer, index, response_buffer, &response_length);
-
-    if (send_command_status == SL_STATUS_OK && response_length > IDX_DATA && response_buffer[IDX_DATA] == ZW_COMMAND_RETURN_VALUE_TRUE) {
-        return SL_STATUS_OK;
+    // A NULL route would make the chip clear the route, use zwapi_clear_priority_route() for that.
+    if (pLastWorkingRoute == NULL) {
+        return SL_STATUS_NULL_POINTER;
     }
+    return zwapi_send_set_priority_route(bNodeID, pLastWorkingRoute);
+}
 
-    return SL_STATUS_FAIL;
+sl_status_t zwapi_clear_priority_route(zwave_node_id_t bNodeID)
+{
+    return zwapi_send_set_priority_route(bNodeID, NULL);
 }
 
 sl_status_t zwapi_get_old_routing_info(zwave_node_id_t bNodeID, uint8_t *buf, uint8_t bRemoveBad, uint8_t bRemoveNonReps)

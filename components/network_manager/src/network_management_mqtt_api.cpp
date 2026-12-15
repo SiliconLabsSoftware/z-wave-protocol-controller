@@ -12,6 +12,10 @@
  *****************************************************************************/
 
 #include "network_management_mqtt_api.hpp"
+#include "network_management_activity.hpp"
+#include "priority_return_route_records.hpp"
+#include "priority_routing.hpp"
+#include "return_route_requests.hpp"
 #include "zwave_command_class_mqtt_utils.hpp"
 #include "log.h"
 #include "sl_status.h"
@@ -65,24 +69,6 @@ namespace zwave_command_class
         return value.has_value() ? nlohmann::json(value.value()) : nlohmann::json::array();
     }
 
-    static std::string_view nm_activity_to_string(zwave_network_management_activity_t activity)
-    {
-        switch (activity) {
-            case ZWAVE_NETWORK_MANAGEMENT_ACTIVITY_INCLUSION_ONGOING:
-                return "inclusion";
-            case ZWAVE_NETWORK_MANAGEMENT_ACTIVITY_EXCLUSION_ONGOING:
-                return "exclusion";
-            case ZWAVE_NETWORK_MANAGEMENT_ACTIVITY_LEARNING_ONGOING:
-                return "learning";
-            case ZWAVE_NETWORK_MANAGEMENT_ACTIVITY_INTERNAL_ONGOING:
-                return "internal";
-            case ZWAVE_NETWORK_MANAGEMENT_ACTIVITY_IDLE:
-                return "idle";
-            default:
-                return "unknown";
-        }
-    }
-
     void NetworkManagementMqttApi::setup_mqtt_api()
     {
         // Connect to component_connector events
@@ -130,6 +116,28 @@ namespace zwave_command_class
         subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_LR_CHANNEL_GET_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_network_lr_channel_get(topic, message); });
 
         subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_NODE_REMOVE_FAILED_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_network_node_remove_failed(topic, message); });
+
+        // Priority routing. The records must see a completed request before the report is published.
+        static const zwave_controller_callbacks_t return_route_report_callbacks = {
+          .on_return_route_request_completed = &NetworkManagementMqttApi::on_return_route_request_completed,
+        };
+        zwave_component::default_priority_return_route_records().init();
+        zwave_controller_register_callbacks(&return_route_report_callbacks);
+        zwave_component::default_return_route_requests().init(&NetworkManagementMqttApi::on_return_route_request_failed);
+
+        subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_PRIORITY_ROUTE_SET_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_priority_route_set(topic, message); });
+
+        subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_PRIORITY_ROUTE_GET_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_priority_route_get(topic, message); });
+
+        subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_PRIORITY_ROUTE_CLEAR_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_priority_route_clear(topic, message); });
+
+        subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_SET_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_priority_return_route_set(topic, message); });
+
+        subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_GET_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_priority_return_route_get(topic, message); });
+
+        subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_RETURN_ROUTE_DELETE_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_return_route_delete(topic, message); });
+
+        subscribe_topic(NetworkManagementMqttApi::MQTT_API_NETWORK_RETURN_ROUTE_DELETE_SUC_TOPIC, [](const std::string &topic, const std::string &message) { zwave_command_class::NetworkManagementMqttApi::on_return_route_delete_suc(topic, message); });
     }
 
     void NetworkManagementMqttApi::publish_requested_keys(bool csa, zwave_keyset_t keys)
@@ -225,7 +233,7 @@ namespace zwave_command_class
                 sl_log_warning(LOG_TAG.data(), "Network management busy, rejecting request");
                 report["reason"]   = static_cast<sl_status_t>(zpc_status_t::NETWORK_MANAGEMENT_BUSY);
                 report["status"]   = MQTT_STATUS_FAIL;
-                report["activity"] = nm_activity_to_string(zwave_network_management_get_activity(nm_state));  // Temporary field: will be replaced by another API in the future.
+                report["activity"] = zwave_component::nm_activity_to_string(zwave_network_management_get_activity(nm_state));  // Temporary field: will be replaced by another API in the future.
                 publish_report(MQTT_API_NETWORK_NODE_ADD_REPORT_TOPIC, report.dump(), false);
             } else {
                 sl_status_t status = zwave_network_management_add_node();
@@ -296,7 +304,7 @@ namespace zwave_command_class
                 sl_log_warning(LOG_TAG.data(), "Network management busy, rejecting request");
                 report["reason"]   = static_cast<sl_status_t>(zpc_status_t::NETWORK_MANAGEMENT_BUSY);
                 report["status"]   = MQTT_STATUS_FAIL;
-                report["activity"] = nm_activity_to_string(zwave_network_management_get_activity(nm_state));  // Temporary field: will be replaced by another API in the future.
+                report["activity"] = zwave_component::nm_activity_to_string(zwave_network_management_get_activity(nm_state));  // Temporary field: will be replaced by another API in the future.
                 publish_report(MQTT_API_NETWORK_NODE_REMOVE_REPORT_TOPIC, report.dump(), false);
             } else {
                 sl_status_t status = zwave_network_management_remove_node(node_id_filter);
@@ -865,5 +873,80 @@ namespace zwave_command_class
         }
 
         sl_log_debug(LOG_TAG.data(), "Remove Failed Node operation started for NodeID: %d", node_id);
+    }
+
+    void NetworkManagementMqttApi::on_priority_route_set(const std::string &topic, const std::string &message)
+    {
+        sl_log_debug(LOG_TAG.data(), "%s: %s %s", __func__, topic.c_str(), message.c_str());
+        publish_report(MQTT_API_NETWORK_PRIORITY_ROUTE_SET_REPORT_TOPIC, zwave_component::default_priority_routing().set_route(message).dump(), false);
+    }
+
+    void NetworkManagementMqttApi::on_priority_route_get(const std::string &topic, const std::string &message)
+    {
+        sl_log_debug(LOG_TAG.data(), "%s: %s %s", __func__, topic.c_str(), message.c_str());
+        publish_report(MQTT_API_NETWORK_PRIORITY_ROUTE_GET_REPORT_TOPIC, zwave_component::default_priority_routing().get_route(message).dump(), false);
+    }
+
+    void NetworkManagementMqttApi::on_priority_route_clear(const std::string &topic, const std::string &message)
+    {
+        sl_log_debug(LOG_TAG.data(), "%s: %s %s", __func__, topic.c_str(), message.c_str());
+        publish_report(MQTT_API_NETWORK_PRIORITY_ROUTE_CLEAR_REPORT_TOPIC, zwave_component::default_priority_routing().clear_route(message).dump(), false);
+    }
+
+    void NetworkManagementMqttApi::on_priority_return_route_set(const std::string &topic, const std::string &message)
+    {
+        sl_log_debug(LOG_TAG.data(), "%s: %s %s", __func__, topic.c_str(), message.c_str());
+        // An accepted request is reported when it finishes.
+        const auto refusal = zwave_component::default_priority_routing().set_return_route(message);
+        if (refusal) {
+            publish_report(MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_SET_REPORT_TOPIC, refusal->dump(), false);
+        }
+    }
+
+    void NetworkManagementMqttApi::on_priority_return_route_get(const std::string &topic, const std::string &message)
+    {
+        sl_log_debug(LOG_TAG.data(), "%s: %s %s", __func__, topic.c_str(), message.c_str());
+        publish_report(MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_GET_REPORT_TOPIC, zwave_component::default_priority_routing().get_return_route(message).dump(), false);
+    }
+
+    void NetworkManagementMqttApi::on_return_route_delete(const std::string &topic, const std::string &message)
+    {
+        sl_log_debug(LOG_TAG.data(), "%s: %s %s", __func__, topic.c_str(), message.c_str());
+        const auto refusal = zwave_component::default_priority_routing().delete_return_routes(message);
+        if (refusal) {
+            publish_report(MQTT_API_NETWORK_RETURN_ROUTE_DELETE_REPORT_TOPIC, refusal->dump(), false);
+        }
+    }
+
+    void NetworkManagementMqttApi::on_return_route_delete_suc(const std::string &topic, const std::string &message)
+    {
+        sl_log_debug(LOG_TAG.data(), "%s: %s %s", __func__, topic.c_str(), message.c_str());
+        const auto refusal = zwave_component::default_priority_routing().delete_suc_return_route(message);
+        if (refusal) {
+            publish_report(MQTT_API_NETWORK_RETURN_ROUTE_DELETE_SUC_REPORT_TOPIC, refusal->dump(), false);
+        }
+    }
+
+    const std::string &NetworkManagementMqttApi::return_route_report_topic(zwave_network_management_return_route_operation_t operation)
+    {
+        switch (operation) {
+            case ZWAVE_NETWORK_MANAGEMENT_RETURN_ROUTE_DELETE:
+                return MQTT_API_NETWORK_RETURN_ROUTE_DELETE_REPORT_TOPIC;
+            case ZWAVE_NETWORK_MANAGEMENT_RETURN_ROUTE_DELETE_SUC:
+                return MQTT_API_NETWORK_RETURN_ROUTE_DELETE_SUC_REPORT_TOPIC;
+            case ZWAVE_NETWORK_MANAGEMENT_RETURN_ROUTE_ASSIGN_PRIORITY:
+                break;
+        }
+        return MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_SET_REPORT_TOPIC;
+    }
+
+    void NetworkManagementMqttApi::on_return_route_request_completed(const zwave_network_management_return_route_request_t *request, sl_status_t status)
+    {
+        publish_report(return_route_report_topic(request->operation), zwave_component::default_priority_routing().return_route_completion_report(*request, status).dump(), false);
+    }
+
+    void NetworkManagementMqttApi::on_return_route_request_failed(const zwave_network_management_return_route_request_t &request, zwave_component::return_route_request_failure_t failure)
+    {
+        publish_report(return_route_report_topic(request.operation), zwave_component::default_priority_routing().return_route_failure_report(request, failure).dump(), false);
     }
 }  // namespace zwave_command_class

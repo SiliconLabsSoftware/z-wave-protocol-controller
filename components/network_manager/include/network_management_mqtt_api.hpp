@@ -18,6 +18,8 @@
 #include "sl_status.h"
 #include "component_connector_types.hpp"
 #include "zwave_keyset_definitions.h"
+#include "zwave_network_management_types.h"
+#include "return_route_requests.hpp"
 #include <any>
 #include <string>
 #include <string_view>
@@ -81,17 +83,31 @@ namespace zwave_command_class
             // Published globally (no home-id prefix) like zpc/Discovery/Report, so
             // CTT/clients can subscribe to a stable topic without having to learn
             // the new home id that the reset assigns.
-            inline static std::string MQTT_API_NETWORK_FACTORY_RESET_REPORT_TOPIC      = "zpc/Network/FactoryReset/Report";
-            inline static std::string MQTT_API_NETWORK_NLS_ENABLE_TOPIC                = "Network/NLS/Enable";
-            inline static std::string MQTT_API_NETWORK_NLS_ENABLE_REPORT_TOPIC         = MQTT_API_NETWORK_NLS_ENABLE_TOPIC + "/Report";
-            inline static std::string MQTT_API_NETWORK_NLS_STATE_TOPIC                 = "Network/NLS/State";
-            inline static std::string MQTT_API_NETWORK_NLS_STATE_REPORT_TOPIC          = MQTT_API_NETWORK_NLS_STATE_TOPIC + "/Report";
-            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_SET_TOPIC            = "Network/LR/Channel/Set";
-            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_SET_REPORT_TOPIC     = MQTT_API_NETWORK_LR_CHANNEL_SET_TOPIC + "/Report";
-            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_GET_TOPIC            = "Network/LR/Channel/Get";
-            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_GET_REPORT_TOPIC     = MQTT_API_NETWORK_LR_CHANNEL_GET_TOPIC + "/Report";
-            inline static std::string MQTT_API_NETWORK_NODE_REMOVE_FAILED_TOPIC        = "Network/Node/RemoveFailed";
-            inline static std::string MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC = MQTT_API_NETWORK_NODE_REMOVE_FAILED_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_FACTORY_RESET_REPORT_TOPIC             = "zpc/Network/FactoryReset/Report";
+            inline static std::string MQTT_API_NETWORK_NLS_ENABLE_TOPIC                       = "Network/NLS/Enable";
+            inline static std::string MQTT_API_NETWORK_NLS_ENABLE_REPORT_TOPIC                = MQTT_API_NETWORK_NLS_ENABLE_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_NLS_STATE_TOPIC                        = "Network/NLS/State";
+            inline static std::string MQTT_API_NETWORK_NLS_STATE_REPORT_TOPIC                 = MQTT_API_NETWORK_NLS_STATE_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_SET_TOPIC                   = "Network/LR/Channel/Set";
+            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_SET_REPORT_TOPIC            = MQTT_API_NETWORK_LR_CHANNEL_SET_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_GET_TOPIC                   = "Network/LR/Channel/Get";
+            inline static std::string MQTT_API_NETWORK_LR_CHANNEL_GET_REPORT_TOPIC            = MQTT_API_NETWORK_LR_CHANNEL_GET_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_NODE_REMOVE_FAILED_TOPIC               = "Network/Node/RemoveFailed";
+            inline static std::string MQTT_API_NETWORK_NODE_REMOVE_FAILED_REPORT_TOPIC        = MQTT_API_NETWORK_NODE_REMOVE_FAILED_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_PRIORITY_ROUTE_SET_TOPIC               = "Network/Node/PriorityRoute/Set";
+            inline static std::string MQTT_API_NETWORK_PRIORITY_ROUTE_SET_REPORT_TOPIC        = MQTT_API_NETWORK_PRIORITY_ROUTE_SET_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_PRIORITY_ROUTE_GET_TOPIC               = "Network/Node/PriorityRoute/Get";
+            inline static std::string MQTT_API_NETWORK_PRIORITY_ROUTE_GET_REPORT_TOPIC        = MQTT_API_NETWORK_PRIORITY_ROUTE_GET_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_PRIORITY_ROUTE_CLEAR_TOPIC             = "Network/Node/PriorityRoute/Clear";
+            inline static std::string MQTT_API_NETWORK_PRIORITY_ROUTE_CLEAR_REPORT_TOPIC      = MQTT_API_NETWORK_PRIORITY_ROUTE_CLEAR_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_SET_TOPIC        = "Network/Node/PriorityReturnRoute/Set";
+            inline static std::string MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_SET_REPORT_TOPIC = MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_SET_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_GET_TOPIC        = "Network/Node/PriorityReturnRoute/Get";
+            inline static std::string MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_GET_REPORT_TOPIC = MQTT_API_NETWORK_PRIORITY_RETURN_ROUTE_GET_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_RETURN_ROUTE_DELETE_TOPIC              = "Network/Node/ReturnRoute/Delete";
+            inline static std::string MQTT_API_NETWORK_RETURN_ROUTE_DELETE_REPORT_TOPIC       = MQTT_API_NETWORK_RETURN_ROUTE_DELETE_TOPIC + "/Report";
+            inline static std::string MQTT_API_NETWORK_RETURN_ROUTE_DELETE_SUC_TOPIC          = "Network/Node/ReturnRoute/DeleteSuc";
+            inline static std::string MQTT_API_NETWORK_RETURN_ROUTE_DELETE_SUC_REPORT_TOPIC   = MQTT_API_NETWORK_RETURN_ROUTE_DELETE_SUC_TOPIC + "/Report";
 
             /// MQTT Add/Report reason: security bootstrapping failed (S2 timeout / kex fail).
             static constexpr int MQTT_REASON_NODE_ADD_SECURITY_FAIL = 6404;
@@ -117,6 +133,18 @@ namespace zwave_command_class
             static void on_network_nls_state(const std::string &topic, const std::string &message);
             static void on_network_lr_channel_set(const std::string &topic, const std::string &message);
             static void on_network_lr_channel_get(const std::string &topic, const std::string &message);
+            static void on_priority_route_set(const std::string &topic, const std::string &message);
+            static void on_priority_route_get(const std::string &topic, const std::string &message);
+            static void on_priority_route_clear(const std::string &topic, const std::string &message);
+            static void on_priority_return_route_set(const std::string &topic, const std::string &message);
+            static void on_priority_return_route_get(const std::string &topic, const std::string &message);
+            static void on_return_route_delete(const std::string &topic, const std::string &message);
+            static void on_return_route_delete_suc(const std::string &topic, const std::string &message);
+
+            // Reports of the return route requests that finish later
+            static void on_return_route_request_completed(const zwave_network_management_return_route_request_t *request, sl_status_t status);
+            static void on_return_route_request_failed(const zwave_network_management_return_route_request_t &request, zwave_component::return_route_request_failure_t failure);
+            static const std::string &return_route_report_topic(zwave_network_management_return_route_operation_t operation);
     };
 }  // namespace zwave_command_class
 

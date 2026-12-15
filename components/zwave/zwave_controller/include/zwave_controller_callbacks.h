@@ -220,6 +220,24 @@ typedef struct {
         /// @param status represents Neighbor Discovery Status
         void (*on_request_neighbor_update)(uint8_t status);
 
+        /// A return route request, made with
+        /// zwave_network_management_request_return_route(), has completed.
+        /// Invoked exactly once for each accepted request.
+        /// @param request Copy of the request that completed
+        /// @param status  SL_STATUS_OK if the end device acknowledged the
+        ///                transmission, SL_STATUS_FAIL if it did not, or
+        ///                SL_STATUS_ABORT if the request was dropped before
+        ///                it finished
+        void (*on_return_route_request_completed)(const zwave_network_management_return_route_request_t *request, sl_status_t status);
+
+        /// ZPC is about to assign return routes to an end device on its own,
+        /// for example for an association. This replaces the return routes
+        /// of the end device, including a priority return route that a client
+        /// assigned earlier. Not invoked for client requests, which have
+        /// on_return_route_request_completed.
+        /// @param node_id NodeID of the end device that gets the return route
+        void (*on_return_routes_changed_by_zpc)(zwave_node_id_t node_id);
+
         /// Notify that a singlecast frame transmission has been completed.
         /// @param transmission_successful Indicates if the transmission succeeded or failed.
         /// @param tx_report               Pointer to Tx Report data.

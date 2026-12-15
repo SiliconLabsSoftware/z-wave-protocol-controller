@@ -26,3 +26,7 @@ target_include_directories(
   $<TARGET_PROPERTY:zwave_controller,INTERFACE_INCLUDE_DIRECTORIES>
   )
 install(TARGETS zwave_api LIBRARY DESTINATION lib)
+
+if(UNIT_TEST)
+  add_subdirectory(test)
+endif()

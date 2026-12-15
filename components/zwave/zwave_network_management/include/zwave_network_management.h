@@ -324,6 +324,27 @@ sl_status_t zwave_network_management_start_proxy_inclusion(zwave_node_id_t node_
 sl_status_t zwave_network_management_assign_return_route(zwave_node_id_t node_id, zwave_node_id_t destination_node_id);
 
 /**
+ * @brief Request a priority return route assign, or a return route delete, for an end device.
+ *
+ * The request is queued and sent to the Z-Wave API when it is its turn. Every
+ * request that is accepted is reported exactly once, with the
+ * on_return_route_request_completed controller callback. Duplicate requests are
+ * not dropped, they are sent in the order they were made.
+ *
+ * The caller must make sure that the end device can hear the transmission,
+ * since the Z-Wave API sends it immediately and does not wait for a sleeping
+ * node to wake up.
+ *
+ * @param request  The request to carry out. It is copied.
+ *
+ * @returns SL_STATUS_OK       if the request was accepted.
+ * @returns SL_STATUS_BUSY     if Network Management is busy with another kind of
+ *                             operation, or the queue is full.
+ * @returns SL_STATUS_FAIL     if the Z-Wave controller is resetting.
+ */
+sl_status_t zwave_network_management_request_return_route(const zwave_network_management_return_route_request_t *request);
+
+/**
  * @brief Verify if we are carrying some network management operations
  *
  * @returns true if we are busy doing something, false if IDLE.

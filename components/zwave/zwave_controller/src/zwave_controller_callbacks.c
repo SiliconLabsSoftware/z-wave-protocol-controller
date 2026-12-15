@@ -297,3 +297,13 @@ void zwave_controller_on_request_neighbor_update(uint8_t status)
 {
     ZWAVE_CONTROLLER_DISPATCH_CALLBACKS(on_request_neighbor_update, status)
 }
+
+void zwave_controller_on_return_route_request_completed(const zwave_network_management_return_route_request_t *request, sl_status_t status)
+{
+    ZWAVE_CONTROLLER_DISPATCH_CALLBACKS(on_return_route_request_completed, request, status)
+}
+
+void zwave_controller_on_return_routes_changed_by_zpc(zwave_node_id_t node_id)
+{
+    ZWAVE_CONTROLLER_DISPATCH_CALLBACKS(on_return_routes_changed_by_zpc, node_id)
+}

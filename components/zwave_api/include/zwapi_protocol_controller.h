@@ -397,6 +397,32 @@ sl_status_t zwapi_get_protocol_info(zwave_node_id_t bNodeID, zwapi_node_info_hea
 sl_status_t zwapi_assign_return_route(zwave_node_id_t bSrcNodeID, zwave_node_id_t bDstNodeID, void (*completedFunc)(uint8_t bStatus));
 
 /**
+ * @brief Assign a priority return route within a Routing End Node.
+ *
+ * @param bSrcNodeID is the Routing End Node ID
+ * @param bDstNodeID is the Route destination Node ID
+ * @param pPriorityRoute pointer to a @ref ROUTECACHE_LINE_SIZE byte array
+ * holding the 4 repeaters (index 0-3) and the route speed (index 4). Direct
+ * routes start with repeater 0, as for zwapi_set_priority_route().
+ * @param completedFunc is the Callback function called when done. Its
+ * parameter bStatus is the Transmit complete status.
+ * @returns SL_STATUS_OK if the assign was initiated, or SL_STATUS_FAIL if a
+ * return route assign/delete is already active
+ *
+ * The chip transmits the priority route to the Routing End Node, followed by
+ * the other return routes it calculates.
+ *
+ * Tx: {REQ | 0x4F | bSrcNodeID | bDstNodeID | repeater0 | repeater1 | repeater2 | repeater3 | routespeed | funcID}
+ *
+ * Rx: {RES | 0x4F | retVal}
+ *
+ * Rx: {REQ | 0x4F | funcID | txStatus}
+ *
+ * aka ZW_AssignPriorityReturnRoute
+ */
+sl_status_t zwapi_assign_priority_return_route(zwave_node_id_t bSrcNodeID, zwave_node_id_t bDstNodeID, const uint8_t *pPriorityRoute, void (*completedFunc)(uint8_t bStatus));
+
+/**
  * @brief Delete static return routes within a Routing End Node.
  *
  * @param nodeID is the node id of the Routing End Node
@@ -597,6 +623,31 @@ sl_status_t zwapi_request_network_update(void (*complFunc)(uint8_t txStatus));
 sl_status_t zwapi_assign_suc_return_route(zwave_node_id_t bSrcNodeID, void (*completedFunc)(uint8_t bStatus));
 
 /**
+ * @brief Assign a priority (Static Update Controller -SUC-) return route
+ * within a Routing End Node.
+ *
+ * @param bSrcNodeID is the Routing End Node NodeID
+ * @param pPriorityRoute pointer to a @ref ROUTECACHE_LINE_SIZE byte array
+ * holding the 4 repeaters (index 0-3) and the route speed (index 4).
+ * @param completedFunc is the Completion handler (the parameter bStatus is the
+ * Transmit complete status)
+ * @returns SL_STATUS_OK if the assign was initiated.
+ * @returns SL_STATUS_FAIL if a return route assign/delete is already active,
+ * or if the chip knows no SUC.
+ *
+ * The chip uses its own SUC node ID as the route destination.
+ *
+ * Tx: {REQ | 0x58 | bSrcNodeID | repeater0 | repeater1 | repeater2 | repeater3 | routespeed | funcID}
+ *
+ * Rx: {RES | 0x58 | retVal}
+ *
+ * Rx: {REQ | 0x58 | funcID | txStatus}
+ *
+ * aka ZW_AssignPrioritySUCReturnRoute
+ */
+sl_status_t zwapi_assign_priority_suc_return_route(zwave_node_id_t bSrcNodeID, const uint8_t *pPriorityRoute, void (*completedFunc)(uint8_t bStatus));
+
+/**
  * @brief Delete the (Static Update Controller -SUC-) static return routes
  * within a Routing End Node.
  *
@@ -790,26 +841,20 @@ sl_status_t zwapi_transfer_primary_ctrl_role(uint8_t bMode, void (*completedFunc
 sl_status_t zwapi_set_max_source_route(uint8_t maxRouteTries);
 
 /**
- * @brief Get the Last Working Route (LWR) for a destination node if any exist.
+ * @brief Get the best route the chip holds for a destination node, if any.
  *
- * @param bNodeID Node ID (1...232) from whom the LWR is wanted.
- * @param pPriorityRoute pointer to a 5-byte array where the wanted LWR
+ * @param bNodeID Node ID (1...232) from whom the route is wanted.
+ * @param pRouteType pointer where the type of the route is written:
+ *  - 0 if the chip holds no route for the node (the route is then all zero)
+ *  - ZW_PRIORITY_ROUTE_APP_PR = Route is an App defined Priority Route
+ *  - ZW_PRIORITY_ROUTE_ZW_LWR = Route is a Last Working Route
+ *  - ZW_PRIORITY_ROUTE_ZW_NLWR = Route is a Next to Last Working Route
+ * @param pPriorityRoute pointer to a 5-byte array where the wanted route
  * will be written. See below for details.
- * @returns true if a LWR exists for bNodeID and the found route is copied to
- * the 5-byte array pointed out by pPriorityRoute.
- * @returns false if No LWR found for bNodeID.
- *
- * <b>CLEANUP COMMENT BEGIN</b>
- *
- * Return values could also be these ones (check the API guide):
- *  - Returns NON ZERO if a Priority Route is found. Priority route is either an
- *    Application injected Route or a LWR.
- *    - ZW_PRIORITY_ROUTE_APP_PR = Route is an App defined Priority Route
- *    - ZW_PRIORITY_ROUTE_ZW_LWR = Route is a Last Working Route
- *    - ZW_PRIORITY_ROUTE_ZW_NLWR = Route is a Next to Last Working Route
- *  - Returns zero if no Priority Route is found.
- *
- * <b>CLEANUP COMMENT END</b>
+ * @returns SL_STATUS_OK if the chip answered and the type and the route were written.
+ * @returns SL_STATUS_FAIL if the answer is too short or is about another node.
+ * @returns The error of the Serial API transport otherwise, for example
+ * SL_STATUS_TIMEOUT or SL_STATUS_NOT_SUPPORTED. Nothing is written then.
  *
  * The LWR is the last successful route used between sender and destination
  * node. The LWR is stored in NVM on the Z-Wave module.
@@ -835,7 +880,20 @@ sl_status_t zwapi_set_max_source_route(uint8_t maxRouteTries);
  * aka ZW_GetPriorityRoute
  * aka ZW_GetLastWorkingRoute
  */
-uint8_t zwapi_get_priority_route(zwave_node_id_t bNodeID, uint8_t *pLastWorkingRoute);
+sl_status_t zwapi_get_priority_route(zwave_node_id_t bNodeID, uint8_t *pRouteType, uint8_t *pLastWorkingRoute);
+
+/**
+ * @brief Tells if the chip supports the priority route commands, which are
+ * Get Priority Route (0x92) and Set Priority Route (0x93). The Clear command
+ * is the Set command.
+ */
+bool zwapi_supports_priority_route(void);
+
+/**
+ * @brief Tells if the chip supports the priority return route commands, which
+ * are Assign Priority Return Route (0x4F) and Assign Priority SUC Return Route (0x58).
+ */
+bool zwapi_supports_priority_return_route(void);
 
 /**
  * @brief Set the Last Working Route (LWR) for a destination node.
@@ -870,10 +928,36 @@ uint8_t zwapi_get_priority_route(zwave_node_id_t bNodeID, uint8_t *pLastWorkingR
  *
  * Rx: {RES | 0x93 | bNodeID | retVal}
  *
+ * In 16-bit node ID mode the chip cuts its response after the node ID, so
+ * retVal is missing and the result is not known. The function then returns
+ * SL_STATUS_NOT_AVAILABLE, and the caller can find out with
+ * @ref zwapi_get_priority_route whether the route was applied.
+ *
  * aka ZW_SetPriorityRoute
  * aka ZW_SetLastWorkingRoute
  */
 sl_status_t zwapi_set_priority_route(zwave_node_id_t bNodeID, const uint8_t *pLastWorkingRoute);
+
+/**
+ * @brief Clear the application priority route for a destination node.
+ *
+ * @param bNodeID Node ID (1...232) whose priority route is to be cleared.
+ * @returns SL_STATUS_OK if the priority route was cleared.
+ * @returns SL_STATUS_FAIL if the route was not cleared, for example when
+ * bNodeID is not a classic node ID. Clearing a node that has no priority
+ * route is not a failure.
+ * @returns SL_STATUS_NOT_AVAILABLE if the chip did not tell the result, as
+ * described for @ref zwapi_set_priority_route in 16-bit node ID mode.
+ *
+ * The chip goes back to learning routes for the node on its own.
+ *
+ * Tx: {REQ | 0x93 | bNodeID}
+ *
+ * Rx: {RES | 0x93 | bNodeID | retVal}
+ *
+ * aka ZW_SetPriorityRoute with a NULL route
+ */
+sl_status_t zwapi_clear_priority_route(zwave_node_id_t bNodeID);
 
 /**
  * @brief Enable/disable learn mode for a virtual node.
