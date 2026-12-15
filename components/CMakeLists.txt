@@ -1,4 +1,5 @@
 add_subdirectory(crc16_ccitt)
+add_subdirectory(gecko_btl)
 add_subdirectory(common)
 add_subdirectory(config)
 add_subdirectory(datastore)
