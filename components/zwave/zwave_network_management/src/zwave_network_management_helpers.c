@@ -135,10 +135,19 @@ void network_management_refresh_network_information()
     network_management_refresh_controller_capabilities_bitmask();
 }
 
+void network_management_stop_exclusion(void)
+{
+    if (nms.exclusion_node_id_filter != 0) {
+        zwapi_remove_node_id_from_network(REMOVE_NODE_STOP, nms.exclusion_node_id_filter, NULL);
+    } else {
+        zwapi_remove_node_from_network(REMOVE_NODE_STOP, NULL);
+    }
+}
+
 void network_management_stop_ongoing_operations()
 {
     zwapi_add_node_to_network(ADD_NODE_STOP, NULL);
-    zwapi_remove_node_from_network(REMOVE_NODE_STOP, NULL);
+    network_management_stop_exclusion();
     zwapi_set_learn_mode(LEARN_MODE_DISABLE, NULL);
 }
 

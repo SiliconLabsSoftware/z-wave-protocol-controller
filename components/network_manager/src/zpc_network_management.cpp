@@ -100,6 +100,7 @@ namespace zwave_component
                 nm_state = NM_TOPIC_ADD_NODE;
                 break;
             case NM_NODE_FOUND:
+            case NM_NODE_REMOVAL_STARTED:
             case NM_WAIT_FOR_PROTOCOL:
             case NM_WAIT_FOR_SECURE_ADD:
             case NM_PREPARE_SUC_INCLISION:

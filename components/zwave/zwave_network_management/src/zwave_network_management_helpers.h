@@ -98,6 +98,11 @@ void network_management_refresh_controller_capabilities_bitmask();
 void network_management_refresh_network_information();
 
 /**
+ * @brief Stops the active classic exclusion (targeted or untargeted).
+ */
+void network_management_stop_exclusion(void);
+
+/**
  * @brief Makes sure that the Z-Wave API is not performing any network
  * management operation
  */
