@@ -1,0 +1,6 @@
+add_library(otw src/otw_session.cpp)
+target_include_directories(otw PUBLIC include $<TARGET_PROPERTY:zwave_rx,INTERFACE_INCLUDE_DIRECTORIES> PRIVATE ../zwave_api/src)
+target_link_libraries(otw PUBLIC gecko_btl zwave_api)
+if(UNIT_TEST)
+  add_subdirectory(test)
+endif()
