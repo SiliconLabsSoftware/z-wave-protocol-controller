@@ -58,7 +58,7 @@ namespace
     {
         protected:
             StrictMock<transport_mock> transport;
-            gecko_bootloader bootloader {transport};
+            std::unique_ptr<gecko_btl::bootloader> bootloader = make_gecko_bootloader(transport);
     };
 }  // namespace
 
@@ -66,61 +66,61 @@ namespace
 TEST(GeckoBootloaderGbl, TagFollowedByDataIsGbl)
 {
     transport_mock unused_transport;
-    const gecko_bootloader bootloader(unused_transport);
+    const auto bootloader            = make_gecko_bootloader(unused_transport);
     const std::vector<uint8_t> image = {gbl_tag_0, gbl_tag_1, gbl_tag_2, gbl_tag_3, image_data_0, image_data_1};
 
-    EXPECT_TRUE(bootloader.is_gbl_image(image));
+    EXPECT_TRUE(bootloader->is_gbl_image(image));
 }
 
 // The shortest accepted image is the tag alone (the boundary of the length check).
 TEST(GeckoBootloaderGbl, TagAloneIsGbl)
 {
     transport_mock unused_transport;
-    const gecko_bootloader bootloader(unused_transport);
+    const auto bootloader            = make_gecko_bootloader(unused_transport);
     const std::vector<uint8_t> image = {gbl_tag_0, gbl_tag_1, gbl_tag_2, gbl_tag_3};
 
     EXPECT_EQ(gbl_tag_length, image.size());
-    EXPECT_TRUE(bootloader.is_gbl_image(image));
+    EXPECT_TRUE(bootloader->is_gbl_image(image));
 }
 
 // An image with other leading bytes is refused.
 TEST(GeckoBootloaderGbl, OtherLeadingBytesIsNotGbl)
 {
     transport_mock unused_transport;
-    const gecko_bootloader bootloader(unused_transport);
+    const auto bootloader            = make_gecko_bootloader(unused_transport);
     const std::vector<uint8_t> image = {not_a_tag_byte, gbl_tag_1, gbl_tag_2, gbl_tag_3, image_data_0};
 
-    EXPECT_FALSE(bootloader.is_gbl_image(image));
+    EXPECT_FALSE(bootloader->is_gbl_image(image));
 }
 
 // A tag that differs only in its last byte is refused.
 TEST(GeckoBootloaderGbl, WrongLastTagByteIsNotGbl)
 {
     transport_mock unused_transport;
-    const gecko_bootloader bootloader(unused_transport);
+    const auto bootloader            = make_gecko_bootloader(unused_transport);
     const std::vector<uint8_t> image = {gbl_tag_0, gbl_tag_1, gbl_tag_2, not_a_tag_byte};
 
-    EXPECT_FALSE(bootloader.is_gbl_image(image));
+    EXPECT_FALSE(bootloader->is_gbl_image(image));
 }
 
 // An empty image is refused.
 TEST(GeckoBootloaderGbl, EmptyImageIsNotGbl)
 {
     transport_mock unused_transport;
-    const gecko_bootloader bootloader(unused_transport);
+    const auto bootloader = make_gecko_bootloader(unused_transport);
 
-    EXPECT_FALSE(bootloader.is_gbl_image({}));
+    EXPECT_FALSE(bootloader->is_gbl_image({}));
 }
 
 // An image shorter than the tag is refused, even if it matches the start of the tag.
 TEST(GeckoBootloaderGbl, ImageShorterThanTagIsNotGbl)
 {
     transport_mock unused_transport;
-    const gecko_bootloader bootloader(unused_transport);
+    const auto bootloader            = make_gecko_bootloader(unused_transport);
     const std::vector<uint8_t> image = {gbl_tag_0, gbl_tag_1, gbl_tag_2};
 
     EXPECT_LT(image.size(), gbl_tag_length);
-    EXPECT_FALSE(bootloader.is_gbl_image(image));
+    EXPECT_FALSE(bootloader->is_gbl_image(image));
 }
 
 // The whole menu arriving in one read succeeds and returns the menu text.
@@ -128,7 +128,7 @@ TEST_F(GeckoBootloaderTest, MenuInOneReadSucceeds)
 {
     EXPECT_CALL(transport, read(_, _, _, _)).WillOnce(deliver(menu_screen));
 
-    const result outcome = bootloader.wait_for_menu();
+    const result outcome = bootloader->wait_for_menu();
 
     EXPECT_EQ(result_status::success, outcome.status);
     EXPECT_EQ(menu_text, outcome.line);
@@ -139,7 +139,7 @@ TEST_F(GeckoBootloaderTest, MenuWithFirstByteAloneSucceeds)
 {
     EXPECT_CALL(transport, read(_, _, _, _)).WillOnce(deliver(menu_screen.substr(0, first_byte_length))).WillOnce(deliver(menu_screen.substr(first_byte_length)));
 
-    const result outcome = bootloader.wait_for_menu();
+    const result outcome = bootloader->wait_for_menu();
 
     EXPECT_EQ(result_status::success, outcome.status);
     EXPECT_EQ(menu_text, outcome.line);
@@ -150,7 +150,7 @@ TEST_F(GeckoBootloaderTest, MenuAfterUnrelatedBytesSucceeds)
 {
     EXPECT_CALL(transport, read(_, _, _, _)).WillOnce(deliver(late_zwave_frame)).WillOnce(deliver(menu_screen));
 
-    const result outcome = bootloader.wait_for_menu();
+    const result outcome = bootloader->wait_for_menu();
 
     EXPECT_EQ(result_status::success, outcome.status);
 }
@@ -160,7 +160,7 @@ TEST_F(GeckoBootloaderTest, OnlyUnrelatedBytesThenTimeoutIsNoMenu)
 {
     EXPECT_CALL(transport, read(_, _, _, _)).WillOnce(deliver(late_zwave_frame)).WillOnce(Return(io_status::timeout));
 
-    EXPECT_EQ(result_status::no_menu, bootloader.wait_for_menu().status);
+    EXPECT_EQ(result_status::no_menu, bootloader->wait_for_menu().status);
 }
 
 // Menu text that was never terminated by the NUL is not a complete menu screen.
@@ -168,7 +168,7 @@ TEST_F(GeckoBootloaderTest, UnterminatedMenuThenTimeoutIsNoMenu)
 {
     EXPECT_CALL(transport, read(_, _, _, _)).WillOnce(deliver(menu_text)).WillOnce(Return(io_status::timeout));
 
-    EXPECT_EQ(result_status::no_menu, bootloader.wait_for_menu().status);
+    EXPECT_EQ(result_status::no_menu, bootloader->wait_for_menu().status);
 }
 
 // A read timeout without any byte gives no_menu.
@@ -176,7 +176,7 @@ TEST_F(GeckoBootloaderTest, ReadTimeoutIsNoMenu)
 {
     EXPECT_CALL(transport, read(_, _, _, _)).WillOnce(Return(io_status::timeout));
 
-    EXPECT_EQ(result_status::no_menu, bootloader.wait_for_menu().status);
+    EXPECT_EQ(result_status::no_menu, bootloader->wait_for_menu().status);
 }
 
 // A read error gives transport_error at once.
@@ -184,7 +184,7 @@ TEST_F(GeckoBootloaderTest, ReadErrorIsTransportError)
 {
     EXPECT_CALL(transport, read(_, _, _, _)).WillOnce(Return(io_status::error));
 
-    EXPECT_EQ(result_status::transport_error, bootloader.wait_for_menu().status);
+    EXPECT_EQ(result_status::transport_error, bootloader->wait_for_menu().status);
 }
 
 // A stopped read gives stopped at once.
@@ -192,7 +192,7 @@ TEST_F(GeckoBootloaderTest, ReadStoppedIsStopped)
 {
     EXPECT_CALL(transport, read(_, _, _, _)).WillOnce(Return(io_status::stopped));
 
-    EXPECT_EQ(result_status::stopped, bootloader.wait_for_menu().status);
+    EXPECT_EQ(result_status::stopped, bootloader->wait_for_menu().status);
 }
 
 // Waiting for the menu never writes to the transport (0x27 is sent by the caller).
@@ -201,7 +201,7 @@ TEST_F(GeckoBootloaderTest, WaitForMenuNeverWrites)
     EXPECT_CALL(transport, write(_, _)).Times(0);
     EXPECT_CALL(transport, read(_, _, _, _)).WillOnce(deliver(menu_screen));
 
-    bootloader.wait_for_menu();
+    bootloader->wait_for_menu();
 }
 
 // The first read gets the full menu timeout (within the slack for the time spent before the call).
@@ -213,7 +213,7 @@ TEST_F(GeckoBootloaderTest, FirstReadGetsMenuTimeout)
         return io_status::timeout;
     });
 
-    bootloader.wait_for_menu();
+    bootloader->wait_for_menu();
 
     EXPECT_LE(first_timeout, menu_timeout);
     EXPECT_GT(first_timeout, menu_timeout - first_read_slack);

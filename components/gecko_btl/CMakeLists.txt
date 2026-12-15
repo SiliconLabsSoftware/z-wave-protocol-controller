@@ -5,6 +5,8 @@ target_include_directories(
   PUBLIC  include
   PRIVATE src)
 
+target_link_libraries(gecko_btl PRIVATE crc16_ccitt log)
+
 if(UNIT_TEST)
   add_subdirectory(test)
 endif()
