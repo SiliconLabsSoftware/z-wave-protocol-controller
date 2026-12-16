@@ -26,6 +26,7 @@
 #include "log.h"
 #include <string_view>
 #include <cstring>
+#include <variant>
 
 [[maybe_unused]] static constexpr std::string_view LOG_TAG = "system";
 
@@ -80,11 +81,15 @@ sl_status_t system_events::initialize()
     }
 
     component_connector connector;
-    connector.connect_typed<zwave_command_class::component_connector_common_events_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_TX_QUEUE_FLUSH_REQUESTED, []() { zwave_tx_process_flush_queue(&system_events::on_tx_queue_flushed); });
+    using events = zwave_command_class::component_connector_common_events_t;
+    connector.connect_typed<events, std::monostate>(events::COMPONENT_CONNECTOR_TX_QUEUE_FLUSH_REQUESTED, [](const std::monostate &) { return zwave_tx_process_flush_queue(&system_events::on_tx_queue_flushed); });
     connector.connect_typed<zwave_command_class::component_connector_common_events_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_TX_QUEUE_REOPEN_REQUESTED, []() { zwave_tx_process_open_tx_queue(); });
     connector.connect_typed<zwave_command_class::component_connector_common_events_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_NETWORK_INFORMATION_REFRESH_REQUESTED, []() { zwave_network_management_refresh_network_information(); });
-    connector.connect_typed<zwave_command_class::component_connector_common_events_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_ON, []() { zwave_component::mqtt_handler::get_instance().set_request_filter(true); });
-    connector.connect_typed<zwave_command_class::component_connector_common_events_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_OFF, []() { zwave_component::mqtt_handler::get_instance().set_request_filter(false); });
+    connector.connect_typed<events, std::monostate, bool>(events::COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_ON, [](const std::monostate &, bool &enabled) {
+        enabled = zwave_component::mqtt_handler::get_instance().try_enable_request_filter();
+        return SL_STATUS_OK;
+    });
+    connector.connect_typed<events>(events::COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_OFF, []() { zwave_component::mqtt_handler::get_instance().disable_request_filter(); });
     return status;
 }
 

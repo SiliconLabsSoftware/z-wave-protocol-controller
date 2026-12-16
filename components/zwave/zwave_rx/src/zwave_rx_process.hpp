@@ -35,9 +35,9 @@ namespace zwave_component
 
             ::threading::safe_queue<int> poll_queue;
 
-            /// Ask the RX thread to stop touching the port and wait for its confirmation.
-            sl_status_t release_port();
-            /// Reopen the port while released and let the RX thread resume. Not safe to call from the RX thread.
+            /// Enter auto program mode and wait for the RX thread to release the port.
+            sl_status_t enter_bootloader();
+            /// Reopen the port and wait for the RX thread to notify its restart listeners.
             sl_status_t reconnect();
             bool is_reconnecting() const;
             int connection_fd() const
@@ -48,6 +48,7 @@ namespace zwave_component
         private:
             void run() override;
             sl_status_t connect_to_ncp();
+            sl_status_t release_port();
 
         protected:
             int zpc_connection_fd;

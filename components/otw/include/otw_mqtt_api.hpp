@@ -27,7 +27,7 @@ namespace otw
             zwapi_protocol_version_information_t protocol {};
     };
 
-    enum class admission_status { accepted, image_not_found, invalid_image, not_supported, ota_in_progress, network_busy };
+    enum class admission_status { accepted, image_not_found, invalid_image, not_supported, ota_in_progress, network_busy, serial_error };
     class update_requests
     {
         public:

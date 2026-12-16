@@ -52,6 +52,7 @@ namespace ota
             ::threading::safe_queue<ota_external_event_data> event_queue;
 
         private:
+            std::shared_ptr<std::atomic_size_t> pending_starts = std::make_shared<std::atomic_size_t>(0);
             OTAMqttApi mqttApi;
             OtaStateMachine stateMachine;
 

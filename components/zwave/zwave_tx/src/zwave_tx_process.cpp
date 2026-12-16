@@ -1066,6 +1066,9 @@ static void zwave_tx_process_flush_queue_on_process_thread(zwave_tx_flush_callba
 
 sl_status_t zwave_tx_process_flush_queue(zwave_tx_flush_callback_t callback)
 {
+    if (zwave_tx_process_instance == nullptr) {
+        return SL_STATUS_FAIL;
+    }
     sl_log_info(LOG_TAG, "Reset step: Initiating flush of the Tx Queue");
 
     // Mark that we want to reach an empty queue.

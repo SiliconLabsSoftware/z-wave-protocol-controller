@@ -14,6 +14,7 @@
 #include "zwave_rx_process.hpp"
 #include "zwave_rx_process.h"
 #include "zwapi_init.h"
+#include "zwapi_protocol_basis.h"
 #include "zwave_rx_internals.h"
 #include "zpc_config.h"
 #include "zwave_rf_region_config.h"
@@ -104,6 +105,14 @@ namespace zwave_component
         return zwave_rx_init(&connection_params, &zpc_connection_fd, zpc_get_config()->zwave_normal_tx_power_dbm, zpc_get_config()->zwave_measured_0dbm_power, zpc_get_config()->zwave_max_lr_tx_power_dbm, static_cast<zwave_controller_region_t>(rf_region), lr_channel);
     }
 
+    sl_status_t zwave_rx_process::enter_bootloader()
+    {
+        // Recovery owns connection-loss reporting from this command onward.
+        reconnecting      = true;
+        const auto status = zwapi_enable_auto_program_mode();
+        return status == SL_STATUS_OK ? release_port() : status;
+    }
+
     sl_status_t zwave_rx_process::release_port()
     {
         port_released          = false;
@@ -119,15 +128,32 @@ namespace zwave_component
 
     sl_status_t zwave_rx_process::reconnect()
     {
+        // Entry can fail before either the Serial API fence or the RX handoff.
         reconnecting = true;
+        auto status  = zwapi_suspend();
+        if (status == SL_STATUS_OK && !port_release_requested) {
+            status = release_port();
+        }
+        if (status != SL_STATUS_OK) {
+            reconnecting = false;
+            return status;
+        }
+
         zwapi_destroy();
-        sl_status_t status = connect_to_ncp();
+        status       = connect_to_ncp();
+        reconnecting = false;
         if (status == SL_STATUS_OK) {
             zwapi_resume();
             api_restart_pending    = true;
             port_release_requested = false;
+            while (api_restart_pending) {
+                if (should_stop() || threading::threading::is_kill_switch_activated()) {
+                    status = SL_STATUS_FAIL;
+                    break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
         }
-        reconnecting = false;
         return status;
     }
 
@@ -174,8 +200,9 @@ namespace zwave_component
             return;
         }
 
-        if (api_restart_pending.exchange(false)) {
+        if (api_restart_pending) {
             zwave_rx_on_zwave_api_started();
+            api_restart_pending = false;
         }
 
         pollfd pfd = {zpc_connection_fd, POLLIN, 0};

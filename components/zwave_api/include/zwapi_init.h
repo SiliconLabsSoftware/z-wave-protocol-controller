@@ -284,6 +284,9 @@ void zwapi_destroy(void);
  */
 int zwapi_reconnect(void);
 
+/** Fence serial I/O from other threads while replacing the connection. */
+sl_status_t zwapi_suspend(void);
+
 /**
  * @brief Leave the suspended state entered by zwapi_enable_auto_program_mode().
  *

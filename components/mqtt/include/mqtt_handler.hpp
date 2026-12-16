@@ -67,8 +67,9 @@ namespace zwave_component
 
             void reset_subscriptions(zwave_home_id_t new_home_id);
 
-            // While on, every incoming MQTT message is dropped before any subscription callback runs.
-            void set_request_filter(bool on);
+            // Enable only once all callbacks from the current dispatch have returned.
+            bool try_enable_request_filter();
+            void disable_request_filter();
 
             // Delete copy constructor and assignment operator
             mqtt_handler(const mqtt_handler &)            = delete;
@@ -161,6 +162,7 @@ namespace zwave_component
             std::atomic<bool> connected_ {false};
 
             std::atomic<bool> request_filter_on {false};
+            std::mutex request_dispatch_mutex;
 
             // Operation queues — thread-safe, used to pass work to the handler thread.
             // Public methods enqueue; run() dequeues and processes.

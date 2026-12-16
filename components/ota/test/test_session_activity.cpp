@@ -16,12 +16,38 @@
 #include "component_connector.hpp"
 #include "component_connector_common_events.hpp"
 #include "update_manager.hpp"
+#include "zwave_association_toolbox.h"
 #include <gtest/gtest.h>
 #include <future>
 #include <variant>
 
+namespace
+{
+    std::function<void(const std::string &, const std::string &)> ota_start_callback;
+}
+
+namespace zwave_command_class
+{
+    MqttApiBase::MqttApiBase() = default;
+    void MqttApiBase::subscribe_topic(std::string_view topic, const std::function<void(const std::string &, const std::string &)> &callback, bool /*add_base_topic*/)
+    {
+        if (topic == ota::OTAMqttApi::MQTT_API_OTA_START_FIRMWARE_UPLOAD_TOPIC) {
+            ota_start_callback = callback;
+        }
+    }
+
+    void MqttApiBase::publish_report(std::string_view /*topic*/, const std::string & /*payload*/, bool /*retain*/, bool /*add_base_topic*/) {}
+}  // namespace zwave_command_class
+
 // System MQTT reporting is outside this session-storage test.
 extern "C" void zwave_network_management_publish_remove_failed_report(zwave_node_id_t /*node_id*/, const char * /*status*/) {}
+
+// Network cleanup is outside these OTA session tests. Satisfy the reference
+// from network_monitor without depending on cyclic static archive link order.
+void remove_desired_node_id_from_all_associations_in_network(zwave_node_id_t /*node_id*/)
+{
+    ADD_FAILURE() << "Unexpected network association cleanup during an OTA session test";
+}
 
 namespace
 {
@@ -200,5 +226,28 @@ namespace
             request();
         }
         request();
+    }
+
+    // A valid MQTT start already queued for the OTA worker blocks OTW admission.
+    TEST(SessionActivityQuery, ConnectorReportsPendingMqttStart)
+    {
+        component_connector connector;
+        update_manager manager;
+        ASSERT_EQ(manager.initialize(), SL_STATUS_OK);
+        const auto start_request = std::exchange(ota_start_callback, {});
+        ASSERT_TRUE(start_request);
+
+        // Address the test's first end node and ask for immediate activation.
+        const nlohmann::json payload {{"node_id", first_node}, {"image_name", "node.gbl"}, {"wait_for_activation", false}};
+        start_request(OTAMqttApi::MQTT_API_OTA_START_FIRMWARE_UPLOAD_TOPIC, payload.dump());
+
+        // Run only the connector. No session has been created by the OTA worker yet.
+        using Events = zwave_command_class::component_connector_common_events_t;
+        auto reply   = connector.fire_event_async<std::monostate, bool>(static_cast<uint32_t>(Events::COMPONENT_CONNECTOR_OTA_HAS_ACTIVE_SESSION), {});
+        connector.run();
+        const auto result = reply.get();
+        EXPECT_EQ(result.first, SL_STATUS_OK);
+        EXPECT_TRUE(result.second);
+        EXPECT_FALSE(manager.event_queue.empty());
     }
 }  // namespace

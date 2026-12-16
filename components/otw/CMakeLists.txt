@@ -1,6 +1,6 @@
-add_library(otw src/otw_session.cpp src/otw_image_store.cpp src/otw_mqtt_api.cpp)
+add_library(otw src/otw_session.cpp src/otw_image_store.cpp src/otw_mqtt_api.cpp src/otw_coordinator.cpp src/otw_runtime.cpp)
 target_include_directories(otw PUBLIC include $<TARGET_PROPERTY:zwave_rx,INTERFACE_INCLUDE_DIRECTORIES> PRIVATE ../zwave_api/src)
-target_link_libraries(otw PUBLIC gecko_btl zwave_api mqtt_api PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(otw PUBLIC gecko_btl zwave_api mqtt_api component_connector PRIVATE nlohmann_json::nlohmann_json zwave_rx zwave_network_management network_manager)
 if(UNIT_TEST)
   add_subdirectory(test)
 endif()

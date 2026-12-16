@@ -131,10 +131,10 @@ sl_status_t zwapi_session_send_frame_no_ack(uint8_t command, const uint8_t *payl
  */
 sl_status_t zwapi_session_send_frame_no_ack_and_suspend(uint8_t command, const uint8_t *payload_buffer, uint8_t payload_buffer_length);
 
-/**
- * @brief Clear the suspended state set by
- * zwapi_session_send_frame_no_ack_and_suspend().
- */
+/** Suspend for the current thread without writing to the serial device. */
+sl_status_t zwapi_session_suspend(void);
+
+/** Clear the suspended state. */
 void zwapi_session_resume(void);
 
 /**

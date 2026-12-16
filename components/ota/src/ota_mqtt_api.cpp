@@ -28,7 +28,7 @@ namespace ota
 
     [[maybe_unused]] static constexpr std::string_view LOG_TAG = "ota_mqtt_api";
 
-    OTAMqttApi::OTAMqttApi(::threading::safe_queue<ota_external_event_data> &event_queue) : event_queue(event_queue) {}
+    OTAMqttApi::OTAMqttApi(::threading::safe_queue<ota_external_event_data> &event_queue, std::atomic_size_t &pending_starts) : event_queue(event_queue), pending_starts(pending_starts) {}
 
     void OTAMqttApi::setup_mqtt_api()
     {
@@ -96,7 +96,13 @@ namespace ota
             ev.event   = ota_external_event_t::MQTT_START_UPLOAD;
             ev.node_id = payload.node_id;
             ev.payload = payload;
-            event_queue.push(ev);
+            ++pending_starts;
+            try {
+                event_queue.push(std::move(ev));
+            } catch (...) {
+                --pending_starts;
+                throw;
+            }
 
         } catch (const std::exception &e) {
             sl_log_error(LOG_TAG.data(), "Failed to parse StartFirmwareUpload: %s", e.what());

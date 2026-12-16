@@ -508,6 +508,19 @@ sl_status_t zwapi_session_send_frame_no_ack_and_suspend(uint8_t command, const u
     return send_frame_no_ack(command, payload_buffer, payload_buffer_length, true);
 }
 
+sl_status_t zwapi_session_suspend(void)
+{
+    pthread_mutex_lock(&session_serial_mutex);
+    if (is_suspended_for_other_thread()) {
+        pthread_mutex_unlock(&session_serial_mutex);
+        return SL_STATUS_BUSY;
+    }
+    zwapi_session_suspended       = true;
+    zwapi_session_suspended_owner = pthread_self();
+    pthread_mutex_unlock(&session_serial_mutex);
+    return SL_STATUS_OK;
+}
+
 void zwapi_session_resume(void)
 {
     pthread_mutex_lock(&session_serial_mutex);

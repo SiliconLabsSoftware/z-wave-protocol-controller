@@ -196,7 +196,7 @@ namespace otw
         return {};
     }
 
-    result session::execute(const std::vector<uint8_t> &image, const gecko_btl::progress_callback &progress)
+    result session::execute(const std::vector<uint8_t> &image, const gecko_btl::progress_callback &progress, const std::function<void()> &starting_application)
     {
         using s = gecko_btl::result_status;
         if (transport_.stopped()) {
@@ -218,6 +218,9 @@ namespace otw
         auto outcome                                = map_result(bootloader_.upload(image, observer));
         if (outcome.status == reason::stopped || outcome.status == reason::serial_error || outcome.status == reason::stuck_in_bootloader || outcome.status == reason::no_bootloader) {
             return outcome;
+        }
+        if (starting_application) {
+            starting_application();
         }
         const auto run = map_result(bootloader_.run());
         if (run.status == reason::stopped) {

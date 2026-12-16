@@ -100,6 +100,8 @@ namespace otw
                     return "ota_in_progress";
                 case admission_status::network_busy:
                     return "network_busy";
+                case admission_status::serial_error:
+                    return "serial_error";
             }
             return "invalid_image";
         }

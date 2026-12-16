@@ -330,6 +330,9 @@ sl_status_t zwave_network_management_assign_return_route(zwave_node_id_t node_id
  */
 bool zwave_network_management_is_busy();
 
+/** True while a network management event is queued or in the state machine. */
+bool zwave_network_management_has_pending_events(void);
+
 /**
  * @brief Re-reads the HomeID, NodeID, node list and controller capabilities
  *        from the Z-Wave module into the network management cache.

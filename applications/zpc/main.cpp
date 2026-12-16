@@ -50,6 +50,7 @@ extern "C" {
 
 // Threading includes
 #include "threading.hpp"
+#include "otw_coordinator.hpp"
 
 // Define LOG_TAG before including init_builder.hpp (needed for logging)
 [[maybe_unused]] static constexpr std::string_view LOG_TAG = "zpc";
@@ -296,6 +297,7 @@ int main(int argc, char **argv)
        * Network/JammingDetection/.
        */
       .add(std::make_unique<zwave_command_class::JammingDetection>())
+      .add(otw::make_coordinator())
 
       /**
        * Initialize attribute_store specifically for ZPC.

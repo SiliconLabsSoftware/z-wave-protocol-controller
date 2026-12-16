@@ -13,7 +13,6 @@
 
 #include "zwave_rx_ncp_link.hpp"
 #include "zwave_rx_process.hpp"
-#include "zwapi_protocol_basis.h"
 #include <sys/poll.h>
 #include <unistd.h>
 #include <errno.h>
@@ -38,11 +37,7 @@ namespace zwave_component
                     if (zwave_rx_process_instance == nullptr) {
                         return SL_STATUS_FAIL;
                     }
-                    sl_status_t status = zwapi_enable_auto_program_mode();
-                    if (status != SL_STATUS_OK) {
-                        return status;
-                    }
-                    return zwave_rx_process_instance->release_port();
+                    return zwave_rx_process_instance->enter_bootloader();
                 }
 
                 sl_status_t write(const uint8_t *data, size_t length) override

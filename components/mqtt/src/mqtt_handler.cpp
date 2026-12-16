@@ -215,9 +215,20 @@ namespace zwave_component
         return SL_STATUS_OK;
     }
 
-    void mqtt_handler::set_request_filter(bool on)
+    bool mqtt_handler::try_enable_request_filter()
     {
-        request_filter_on.store(on);
+        // The connector must stay available to callbacks waiting for a connector reply.
+        std::unique_lock lock(request_dispatch_mutex, std::try_to_lock);
+        const bool ready = lock.owns_lock();
+        if (ready) {
+            request_filter_on.store(true);
+        }
+        return ready;
+    }
+
+    void mqtt_handler::disable_request_filter()
+    {
+        request_filter_on.store(false);
     }
 
     int mqtt_handler::shutdown()
@@ -550,6 +561,7 @@ namespace zwave_component
 
     void mqtt_handler::handle_message(const std::string &topic, const std::string &message)
     {
+        std::lock_guard dispatch(request_dispatch_mutex);
         if (request_filter_on.load()) {
             sl_log_warning(LOG_TAG.data(), "Dropping MQTT message during NCP firmware update: %s\n", topic.c_str());
             return;

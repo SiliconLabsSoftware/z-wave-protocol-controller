@@ -76,7 +76,7 @@ namespace otw
             session(zwave_component::ncp_link &link, gecko_btl::bootloader &bootloader, ncp_transport &transport);
             // Prechecks are separate so admission can finish before suspending traffic.
             result prepare(const std::filesystem::path &path, std::vector<uint8_t> &image);
-            result execute(const std::vector<uint8_t> &image, const gecko_btl::progress_callback &progress = {});
+            result execute(const std::vector<uint8_t> &image, const gecko_btl::progress_callback &progress = {}, const std::function<void()> &starting_application = {});
 
         private:
             result await_application();

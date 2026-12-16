@@ -19,6 +19,7 @@
 #include "safe_queue.hpp"
 
 #include <string>
+#include <atomic>
 
 namespace ota
 {
@@ -52,7 +53,7 @@ namespace ota
              * @brief Construct the MQTT API.
              * @param event_queue  Reference to the shared event queue.
              */
-            OTAMqttApi(::threading::safe_queue<ota_external_event_data> &event_queue);
+            OTAMqttApi(::threading::safe_queue<ota_external_event_data> &event_queue, std::atomic_size_t &pending_starts);
             ~OTAMqttApi() = default;
 
             void setup_mqtt_api() override;
@@ -70,6 +71,7 @@ namespace ota
             void on_activate(const std::string &topic, const std::string &message);
 
             ::threading::safe_queue<ota_external_event_data> &event_queue;
+            std::atomic_size_t &pending_starts;
     };
 
 }  // namespace ota
