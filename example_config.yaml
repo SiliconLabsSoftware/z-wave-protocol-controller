@@ -86,6 +86,9 @@ zpc:
   # Alternatively, ip connection can be used to connect to the NCP
   # ip_address: '<ip_address>'
   # ip_port: 4901
+  # Independent cache and byte limit for NCP firmware uploads.
+  otw_cache_path: '/tmp/otw_cache'
+  otw_max_image_size: 10485760
   # OTA cache path
   ota_cache_path: '<path_to_ota_cache>'
 

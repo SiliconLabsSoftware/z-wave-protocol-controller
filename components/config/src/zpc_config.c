@@ -53,6 +53,8 @@ static char zpc_rf_region_config_description[512];
 #define DEFAULT_NUMBER_OF_ACCEPTED_FRAME_TRANSMISSION_ERROR 2
 #define DEFAULT_INCLUSION_PROTOCOL_PREFERENCE               "1,2"
 #define DEFAULT_OTA_CACHE_PATH                              "/tmp/ota_cache"
+#define DEFAULT_OTW_CACHE_PATH                              "/tmp/otw_cache"
+#define DEFAULT_OTW_MAX_IMAGE_SIZE                          10485760
 #define ZPC_DEVICE_ID_MAX_HEX_CHARS                         (0x1FU * 2U)
 
 // Config keys
@@ -76,6 +78,8 @@ static char zpc_rf_region_config_description[512];
 #define ZPC_INCLUSION_PROTOCOL_PREFERENCE "zpc.inclusion_protocol_preference"
 #define ZPC_CONFIG_NCP_VERSION            "zpc.ncp_version"
 #define ZPC_CONFIG_NCP_UPDATE             "zpc.ncp_update"
+#define ZPC_OTW_CACHE_PATH                "zpc.otw_cache_path"
+#define ZPC_OTW_MAX_IMAGE_SIZE            "zpc.otw_max_image_size"
 #define ZPC_OTA_CACHE_PATH                "zpc.ota_cache_path"
 
 #define ZPC_NETWORK_KEYS_DUMP_ENABLE                "security.network_keys_dump_enable"
@@ -210,6 +214,8 @@ int zpc_config_init()
                              "The ZPC Specific Device Type identification that "
                              "will be used in the ZPC Node Information Frame",
                              SPECIFIC_TYPE_NOT_USED);
+    status |= config_add_string(ZPC_OTW_CACHE_PATH, "OTW cache path", DEFAULT_OTW_CACHE_PATH);
+    status |= config_add_int(ZPC_OTW_MAX_IMAGE_SIZE, "Maximum OTW image size in bytes", DEFAULT_OTW_MAX_IMAGE_SIZE);
     status |= config_add_string(ZPC_OTA_CACHE_PATH, "OTA cache path", DEFAULT_OTA_CACHE_PATH);
 
     status |= config_add_bool(ZPC_NETWORK_KEYS_DUMP_ENABLE,
@@ -326,6 +332,11 @@ sl_status_t zpc_config_fixt_setup()
     config.zpc_generic_device_type  = (uint8_t)config_get_int_safe(ZPC_GENERIC_DEVICE_TYPE);
     config.zpc_specific_device_type = (uint8_t)config_get_int_safe(ZPC_SPECIFIC_DEVICE_TYPE);
 
+    status |= config_get_as_string(ZPC_OTW_CACHE_PATH, &config.otw_cache_path);
+    status |= config_get_as_int(ZPC_OTW_MAX_IMAGE_SIZE, &config.otw_max_image_size);
+    if (config.otw_max_image_size < 0) {
+        status |= CONFIG_STATUS_ERROR;
+    }
     status |= config_get_as_string(ZPC_OTA_CACHE_PATH, &config.ota_cache_path);
 
     status |= config_get_as_bool(ZPC_NETWORK_KEYS_DUMP_ENABLE, &config.network_keys_dump_enable);

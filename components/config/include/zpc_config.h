@@ -106,6 +106,8 @@ typedef struct {
         const char *inclusion_protocol_preference;
         ///< OTA cache path, writable location where we can cache OTA images
         const char *ota_cache_path;
+        const char *otw_cache_path;
+        int otw_max_image_size;
 
         ///< Master switch for the Network Keys Dump MQTT request. Defaults
         ///< to false.
