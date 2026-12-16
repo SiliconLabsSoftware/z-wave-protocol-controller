@@ -107,10 +107,25 @@ namespace ota
     void OtaStateMachine::start_ota(zwave_node_id_t node_id, const std::string &image_name, bool wait_for_activation)
     {
         sessions.insert_or_assign(node_id, OtaSession(node_id));
+        session_active->store(true);
         OtaSession &s                = sessions.at(node_id);
         s.upload.image_name          = image_name;
         s.upload.wait_for_activation = wait_for_activation;
         transition_to_state(s, OtaState::START_UPLOAD);
+    }
+
+    std::function<bool()> OtaStateMachine::session_activity_query() const
+    {
+        return [snapshot = std::weak_ptr<std::atomic_bool>(session_active)] {
+            const auto active = snapshot.lock();
+            return active && active->load();
+        };
+    }
+
+    void OtaStateMachine::erase_session(zwave_node_id_t node_id)
+    {
+        sessions.erase(node_id);
+        session_active->store(!sessions.empty());
     }
 
     bool OtaStateMachine::is_active_transfer_in_progress() const
@@ -143,7 +158,7 @@ namespace ota
             }
             transition_to_state(it->second, OtaState::UPLOAD_RECORD_PENDING_TRANSFER_ABORT);
             if (it->second.current_state == OtaState::TRANSFER_DONE || it->second.current_state == OtaState::FAILED) {
-                sessions.erase(it);
+                erase_session(event.node_id);
             }
             return SL_STATUS_OK;
         }
@@ -203,7 +218,7 @@ namespace ota
             start_ota(start_payload->node_id, start_payload->image_name, start_payload->wait_for_activation);
             auto post_it = sessions.find(start_payload->node_id);
             if (post_it != sessions.end() && (post_it->second.current_state == OtaState::TRANSFER_DONE || post_it->second.current_state == OtaState::FAILED)) {
-                sessions.erase(post_it);
+                erase_session(start_payload->node_id);
             }
             return SL_STATUS_OK;
         }
@@ -264,7 +279,7 @@ namespace ota
             }
             const OtaState post_state = session.current_state;
             if (post_state == OtaState::TRANSFER_DONE || post_state == OtaState::FAILED) {
-                sessions.erase(event.node_id);
+                erase_session(event.node_id);
             }
             return result.status;
         }
@@ -273,7 +288,7 @@ namespace ota
 
         const OtaState post_state = session.current_state;
         if (post_state == OtaState::TRANSFER_DONE || post_state == OtaState::FAILED) {
-            sessions.erase(event.node_id);
+            erase_session(event.node_id);
         }
 
         return result.status;

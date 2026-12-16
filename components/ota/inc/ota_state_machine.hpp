@@ -20,6 +20,9 @@
 #include "update_manager_types.hpp"
 
 #include <unordered_map>
+#include <atomic>
+#include <functional>
+#include <memory>
 
 namespace ota
 {
@@ -50,7 +53,14 @@ namespace ota
              */
             sl_status_t process_event(const ota_external_event_data &event);
 
+            /// Thread-safe snapshot of session existence, including passive sessions.
+            /// The callback remains safe after destruction and then returns false.
+            std::function<bool()> session_activity_query() const;
+
         private:
+            std::shared_ptr<std::atomic_bool> session_active = std::make_shared<std::atomic_bool>(false);
+            void erase_session(zwave_node_id_t node_id);
+
             /// All active OTA sessions, keyed by node ID.
             std::unordered_map<zwave_node_id_t, OtaSession> sessions;
 

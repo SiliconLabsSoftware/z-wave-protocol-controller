@@ -15,6 +15,7 @@
 
 // Component connector for subscribing to CC report events
 #include "component_connector.hpp"
+#include "component_connector_common_events.hpp"
 #include "command_class_firmware_update_md_events.hpp"
 #include "command_class_firmware_update_md_types.hpp"
 
@@ -24,6 +25,7 @@
 #include "log.h"
 
 #include <string_view>
+#include <variant>
 
 namespace ota
 {
@@ -86,6 +88,12 @@ namespace ota
         using cc_payload_t = zwave_command_class::command_class_firmware_update_md_types::component_connector_firmware_update_md_report_payload_t;
 
         component_connector connector;
+        using common_events_t = zwave_command_class::component_connector_common_events_t;
+        // The connector retains handlers after the OTA manager is destroyed.
+        connector.connect_typed<common_events_t, std::monostate, bool>(common_events_t::COMPONENT_CONNECTOR_OTA_HAS_ACTIVE_SESSION, [query = stateMachine.session_activity_query()](const std::monostate &, bool &active) {
+            active = query();
+            return SL_STATUS_OK;
+        });
 
         // Firmware Meta Data Report → FIRMWARE_MD_REPORT_RECEIVED
         connector.connect_typed<cc_events_t, cc_payload_t>(cc_events_t::FIRMWARE_MD_REPORT_PARSED, [this](const cc_payload_t &p) { return this->queue_firmware_update_md_report(ota_external_event_t::FIRMWARE_MD_REPORT_RECEIVED, p); });

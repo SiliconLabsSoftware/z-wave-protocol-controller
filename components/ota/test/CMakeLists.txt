@@ -1,0 +1,1 @@
+add_zpc_gtest(NAME test_ota_session_activity SRCS test_session_activity.cpp LIBS ota_update_manager)

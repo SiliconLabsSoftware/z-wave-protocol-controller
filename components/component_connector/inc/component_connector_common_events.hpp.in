@@ -53,7 +53,9 @@ namespace zwave_command_class
         COMPONENT_CONNECTOR_NETWORK_INFORMATION_REFRESH_REQUESTED,
         // MQTT request filter control, handled by system_events: while on, mqtt_handler drops every incoming MQTT message (NCP firmware update).
         COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_ON,
-        COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_OFF
+        COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_OFF,
+        // Request/reply: std::monostate payload, bool result. Includes passive OTA sessions.
+        COMPONENT_CONNECTOR_OTA_HAS_ACTIVE_SESSION
     };
 }  // namespace zwave_command_class
 

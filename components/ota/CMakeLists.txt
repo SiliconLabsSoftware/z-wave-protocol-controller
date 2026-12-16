@@ -45,3 +45,7 @@ target_link_libraries(ota_update_manager
     zwave_tx
     zwave_tx_scheme_selector
 )
+
+if(UNIT_TEST)
+  add_subdirectory(test)
+endif()
