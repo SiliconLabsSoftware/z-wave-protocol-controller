@@ -45,10 +45,27 @@ namespace zwave_command_class
         last_report = json::parse(payload);
     }
 }  // namespace zwave_command_class
+class update_requests_fake : public update_requests
+{
+    public:
+        std::optional<ncp_info> snapshot;
+        std::string requested_name;
+        std::function<void(admission_status)> reply;
+        std::optional<ncp_info> info() override
+        {
+            return snapshot;
+        }
+        void request_start(std::string name, std::function<void(admission_status)> callback) override
+        {
+            requested_name = std::move(name);
+            reply          = std::move(callback);
+        }
+};
 class Images : public testing::Test
 {
     protected:
         std::filesystem::path directory;
+        update_requests_fake default_worker;
         void SetUp() override
         {
             auto pattern = (std::filesystem::temp_directory_path() / "otw-images-XXXXXX").string();
@@ -66,7 +83,7 @@ class Images : public testing::Test
         static void request(OTWMqttApi &api, const std::string &command, const std::string &payload)
         {
             api.setup_mqtt_api();
-            ASSERT_EQ(subscriptions.size(), 3U);  // Exactly the task 7 commands are registered.
+            ASSERT_EQ(subscriptions.size(), 5U);  // Image and update commands are registered.
             subscriptions.at("OTW/" + command)("ignored", payload);
             EXPECT_EQ(last_topic, "OTW/" + command + "/Report");
         }
@@ -160,7 +177,7 @@ TEST_F(Images, UnusableCacheFailsGracefully)
 TEST_F(Images, MqttRoundTrip)
 {
     filesystem_image_store store(directory, limit);
-    OTWMqttApi api(store);
+    OTWMqttApi api(store, default_worker);
     request(api, "UploadImage", R"({"image_name":"x.gbl","data":[0,255]})");
     EXPECT_EQ(last_report, json({{"status", "success"}}));
     // Check both endpoints of the JSON byte range survived conversion and persistence.
@@ -178,7 +195,7 @@ TEST_F(Images, MqttRoundTrip)
 TEST_F(Images, MqttRejectsInvalidBytesAndMalformedPayloads)
 {
     filesystem_image_store store(directory, limit);
-    OTWMqttApi api(store);
+    OTWMqttApi api(store, default_worker);
     for (const auto &data: {"[-1]", "[256]", "[1.0]", "[true]", "[null]", "{}", "null"}) {
         request(api, "UploadImage", std::string(R"({"image_name":"x.gbl","data":)") + data + "}");
         EXPECT_EQ(last_report["reason"], "write_failed");
@@ -193,7 +210,7 @@ TEST_F(Images, MqttRejectsInvalidBytesAndMalformedPayloads)
 TEST_F(Images, MqttCapAndNameValidation)
 {
     filesystem_image_store store(directory, limit);
-    OTWMqttApi api(store);
+    OTWMqttApi api(store, default_worker);
     request(api, "UploadImage", R"({"image_name":"x.gbl","data":[0,1,2,3,4]})");
     EXPECT_EQ(last_report["reason"], "image_too_large");
     for (const auto &payload: {"{}", "[]", R"({"image_name":false})", R"({"image_name":"../x.gbl","data":[]})"}) {
@@ -217,7 +234,7 @@ class image_store_mock : public image_store
 TEST_F(Images, MqttChecksCapacityBeforeCallingStore)
 {
     testing::StrictMock<image_store_mock> store;
-    OTWMqttApi api(store);
+    OTWMqttApi api(store, default_worker);
     EXPECT_CALL(store, max_image_size()).WillOnce(testing::Return(0));  // Zero cap disables uploads.
     EXPECT_CALL(store, store(testing::_, testing::_)).Times(0);
     request(api, "UploadImage", R"({"image_name":"x.gbl","data":[1]})");
@@ -228,7 +245,7 @@ TEST_F(Images, EmptyUploadIsRejected)
 {
     filesystem_image_store store(directory, limit);
     EXPECT_EQ(store.store("x.gbl", {}), image_status::write_failed);
-    OTWMqttApi api(store);
+    OTWMqttApi api(store, default_worker);
     request(api, "UploadImage", R"({"image_name":"x.gbl","data":[]})");
     EXPECT_EQ(last_report["reason"], "write_failed");
     EXPECT_TRUE(store.list().empty());
@@ -241,7 +258,7 @@ TEST_F(Images, RemovalIoFailureReportsWriteFailed)
     std::ofstream(cache_file) << "not a directory";
     filesystem_image_store store(cache_file, limit);
     EXPECT_EQ(store.remove("x.gbl"), image_status::write_failed);
-    OTWMqttApi api(store);
+    OTWMqttApi api(store, default_worker);
     request(api, "RemoveImage", R"({"image_name":"x.gbl"})");
     EXPECT_EQ(last_report, json({{"status", "fail"}, {"reason", "write_failed"}}));
 }
@@ -251,4 +268,186 @@ TEST_F(Images, ZeroCapacityDisablesStoreUploads)
     filesystem_image_store store(directory, 0);
     EXPECT_EQ(store.store("x.gbl", {1}), image_status::image_too_large);
     EXPECT_TRUE(store.list().empty());
+}
+// Admission is asynchronous; acceptance is observable before worker progress.
+TEST_F(Images, StartAcceptancePrecedesProgress)
+{
+    filesystem_image_store store(directory, limit);
+    update_requests_fake worker;
+    OTWMqttApi api(store, worker);
+    api.setup_mqtt_api();
+    subscriptions.at("OTW/Start")("ignored", R"({"image_name":"firmware.gbl"})");
+    // Holding the worker reply proves the MQTT callback returns without waiting.
+    EXPECT_EQ(worker.requested_name, "firmware.gbl");
+    EXPECT_TRUE(last_topic.empty());
+    ASSERT_TRUE(worker.reply);
+    worker.reply(admission_status::accepted);
+    EXPECT_EQ(last_topic, "OTW/Start/Report");
+    EXPECT_EQ(last_report, json({{"status", "success"}}));
+    OTWMqttApi::publish_progress(update_state::uploading, 1, 3);  // One of three image bytes: floor to 33%.
+    EXPECT_EQ(last_topic, "OTW/Progress/Report");
+    EXPECT_EQ(last_report, json({{"state", "uploading"}, {"sent_bytes", 1}, {"total_bytes", 3}, {"percentage", 33}}));
+}
+// Invalid request shapes and unsafe paths never cross the coordinator boundary.
+TEST_F(Images, StartRejectsMalformedAndUnsafeNames)
+{
+    filesystem_image_store store(directory, limit);
+    update_requests_fake worker;
+    OTWMqttApi api(store, worker);
+    for (const auto &payload: {"{", "[]", "{}", R"({"image_name":1})", R"({"image_name":"../x.gbl"})", R"({"image_name":"x.bin"})"}) {
+        request(api, "Start", payload);
+        EXPECT_EQ(last_report, json({{"status", "fail"}, {"reason", "invalid_image"}}));
+        EXPECT_FALSE(worker.reply);
+    }
+}
+// Coordinator refusals retain their distinct public reasons, with OTA guidance.
+TEST_F(Images, StartAdmissionReasons)
+{
+    filesystem_image_store store(directory, limit);
+    update_requests_fake worker;
+    OTWMqttApi api(store, worker);
+    const std::map<admission_status, std::string> cases {{admission_status::image_not_found, "image_not_found"},
+                                                         {admission_status::invalid_image, "invalid_image"},
+                                                         {admission_status::not_supported, "not_supported"},
+                                                         {admission_status::ota_in_progress, "ota_in_progress"},
+                                                         {admission_status::network_busy, "network_busy"}};
+    api.setup_mqtt_api();
+    for (const auto &[status, reason]: cases) {
+        subscriptions.at("OTW/Start")("ignored", R"({"image_name":"x.gbl"})");
+        worker.reply(status);
+        json expected {{"status", "fail"}, {"reason", reason}};
+        if (status == admission_status::ota_in_progress) {
+            expected["detail"] = "Abort the end-node OTA via OTA/Abort first.";
+        }
+        EXPECT_EQ(last_report, expected);
+    }
+    // Admission failures are never recorded as the last update outcome.
+    request(api, "Info", "ignored");
+    EXPECT_EQ(last_report, json({{"status", "fail"}, {"reason", "info_unavailable"}, {"last_outcome", nullptr}}));
+}
+// The snapshot fields match cached Serial API values, including protocol build.
+TEST_F(Images, InfoUsesSnapshotAndRemembersAutoCompletion)
+{
+    filesystem_image_store store(directory, limit);
+    update_requests_fake worker;
+    worker.snapshot.emplace();
+    auto &chip                = worker.snapshot->chip;
+    chip.chip_type            = 7;
+    chip.chip_revision        = 2;  // 700-series chip, revision 2.
+    chip.version_major        = 7;
+    chip.version_minor        = 21;  // Capabilities application version.
+    chip.manufacturer_id      = 0x1234;
+    chip.product_type         = 0x5678;
+    chip.product_id           = 0x9abc;  // Distinct identity fields.
+    auto &protocol            = worker.snapshot->protocol;
+    protocol.major_version    = 7;
+    protocol.minor_version    = 22;
+    protocol.revision_version = 1;
+    protocol.build_number     = 456;  // Protocol 7.22.1 build 456.
+    OTWMqttApi api(store, worker);
+    json versions {{"chip_type", 7}, {"chip_revision", 2}, {"application_version", "7.21"}, {"protocol_version", "7.22.1"}, {"protocol_build_number", 456}, {"manufacturer_id", 0x1234}, {"product_type", 0x5678}, {"product_id", 0x9abc}};
+    request(api, "Info", "body ignored");
+    auto expected            = versions;
+    expected["last_outcome"] = nullptr;
+    EXPECT_EQ(last_report, expected);
+    // Auto-update completion has no preceding Start request.
+    api.publish_completion({}, worker.snapshot);
+    const json completion {{"status", "success"}, {"application_version", "7.21"}, {"protocol_version", "7.22.1"}, {"protocol_build_number", 456}};
+    EXPECT_EQ(last_report, completion);
+    request(api, "Info", "{");
+    expected["last_outcome"] = completion;
+    EXPECT_EQ(last_report, expected);
+}
+// Progress states and boundary percentages have a stable exact report shape.
+TEST_F(Images, ProgressStatesAndBoundaries)
+{
+    filesystem_image_store store(directory, limit);
+    OTWMqttApi api(store, default_worker);
+    const std::map<update_state, std::string> states {{update_state::suspending_zwave_api, "suspending_zwave_api"},
+                                                      {update_state::entering_bootloader, "entering_bootloader"},
+                                                      {update_state::uploading, "uploading"},
+                                                      {update_state::starting_application, "starting_application"},
+                                                      {update_state::resuming_zwave_api, "resuming_zwave_api"}};
+    for (const auto &[state, name]: states) {
+        OTWMqttApi::publish_progress(state, 0, 0);  // Unknown/empty total is zero percent.
+        EXPECT_EQ(last_report, json({{"state", name}, {"sent_bytes", 0}, {"total_bytes", 0}, {"percentage", 0}}));
+    }
+    OTWMqttApi::publish_progress(update_state::uploading, 4, 3);  // Clamp sent beyond total at 100%.
+    EXPECT_EQ(last_report, json({{"state", "uploading"}, {"sent_bytes", 4}, {"total_bytes", 3}, {"percentage", 100}}));
+}
+// Failure completion preserves bootloader diagnostics and observed bootloader state.
+TEST_F(Images, CompletionKeepsDiagnostics)
+{
+    filesystem_image_store store(directory, limit);
+    OTWMqttApi api(store, default_worker);
+    const result outcome {reason::signature_mismatch, "file error 0x45", "Signature mismatch.", true};
+    api.publish_completion(outcome);
+    const json expected {{"status", "fail"}, {"reason", "signature_mismatch"}, {"bootloader_error", "file error 0x45"}, {"detail", "Signature mismatch."}, {"ncp_in_bootloader", true}};
+    EXPECT_EQ(last_report, expected);
+    request(api, "Info", "");
+    EXPECT_EQ(last_report["last_outcome"], expected);
+}
+// Every session/coordinator reason has a deliberate MQTT string mapping.
+TEST_F(Images, CompletionReasons)
+{
+    filesystem_image_store store(directory, limit);
+    OTWMqttApi api(store, default_worker);
+    const std::map<reason, std::string> reasons {
+      {reason::ota_in_progress, "ota_in_progress"},
+      {reason::network_busy, "network_busy"},
+      {reason::already_running, "already_running"},
+      {reason::resume_failed, "resume_failed"},
+      {reason::invalid_image, "invalid_image"},
+      {reason::not_supported, "not_supported"},
+      {reason::serial_error, "serial_error"},
+
+      {reason::no_bootloader, "no_bootloader"},
+      {reason::timeout, "timeout"},
+      {reason::retry_limit, "retry_limit"},
+      {reason::stuck_in_bootloader, "stuck_in_bootloader"},
+      {reason::application_not_started, "application_not_started"},
+      {reason::block_header_error, "block_header_error"},
+      {reason::transfer_cancelled, "transfer_cancelled"},
+      {reason::gbl_version_unsupported, "gbl_version_unsupported"},
+      {reason::image_checksum_error, "image_checksum_error"},
+      {reason::image_unparsable, "image_unparsable"},
+      {reason::signature_mismatch, "signature_mismatch"},
+      {reason::no_key, "no_key"},
+      {reason::image_rejected, "image_rejected"},
+      {reason::unknown_block_error, "unknown_block_error"},
+      {reason::unknown_file_error, "unknown_file_error"},
+    };
+    for (const auto &[status, name]: reasons) {
+        api.publish_completion({status, {}, "Diagnostic."});
+        EXPECT_EQ(last_report, json({{"status", "fail"}, {"reason", name}, {"detail", "Diagnostic."}}));
+    }
+    // Successful completion without a usable snapshot still has a stable status.
+    api.publish_completion({});
+    EXPECT_EQ(last_report, json({{"status", "success"}}));
+}
+// Forced stop is silent and keeps the prior completed outcome intact.
+TEST_F(Images, StoppedDoesNotPublishOrOverwriteOutcome)
+{
+    filesystem_image_store store(directory, limit);
+    OTWMqttApi api(store, default_worker);
+    api.publish_completion({});
+    request(api, "Info", "");
+    const auto previous = last_report;
+    api.publish_completion({reason::stopped});
+    EXPECT_EQ(last_topic, "OTW/Info/Report");
+    EXPECT_EQ(last_report, previous);
+    request(api, "Info", "");
+    EXPECT_EQ(last_report, previous);
+}
+// Raw serial noise is replaced in JSON diagnostics and remains readable in Info.
+TEST_F(Images, InvalidUtf8InBootloaderDiagnosticIsReportable)
+{
+    filesystem_image_store store(directory, limit);
+    OTWMqttApi api(store, default_worker);
+    const std::string noisy_line = std::string("file error ") + static_cast<char>(0xff);  // Invalid UTF-8 from serial noise.
+    api.publish_completion({reason::unknown_file_error, noisy_line, "Unknown error."});
+    const json expected {{"status", "fail"}, {"reason", "unknown_file_error"}, {"bootloader_error", "file error \ufffd"}, {"detail", "Unknown error."}};
+    EXPECT_EQ(last_report, expected);
+    request(api, "Info", "");
+    EXPECT_EQ(last_report["last_outcome"], expected);
 }
