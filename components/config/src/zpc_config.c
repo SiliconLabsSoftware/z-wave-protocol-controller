@@ -53,6 +53,7 @@ static char zpc_rf_region_config_description[512];
 #define DEFAULT_NUMBER_OF_ACCEPTED_FRAME_TRANSMISSION_ERROR 2
 #define DEFAULT_INCLUSION_PROTOCOL_PREFERENCE               "1,2"
 #define DEFAULT_OTA_CACHE_PATH                              "/tmp/ota_cache"
+#define DEFAULT_OTW_AUTO_UPDATE_DELAY                       20
 #define DEFAULT_OTW_CACHE_PATH                              "/tmp/otw_cache"
 #define DEFAULT_OTW_MAX_IMAGE_SIZE                          10485760
 #define ZPC_DEVICE_ID_MAX_HEX_CHARS                         (0x1FU * 2U)
@@ -76,8 +77,9 @@ static char zpc_rf_region_config_description[512];
 #define ZPC_DEFAULT_WAKE_UP_INTERVAL      "zpc.default_wake_up_interval"
 #define ZPC_MISSING_WAKE_UP_NOTIFICATION  "zpc.missing_wake_up_notification"
 #define ZPC_INCLUSION_PROTOCOL_PREFERENCE "zpc.inclusion_protocol_preference"
-#define ZPC_CONFIG_NCP_VERSION            "zpc.ncp_version"
-#define ZPC_CONFIG_NCP_UPDATE             "zpc.ncp_update"
+#define ZPC_OTW_AUTO_UPDATE               "zpc.otw_auto_update"
+#define ZPC_OTW_IMAGE_PATH                "zpc.otw_image_path"
+#define ZPC_OTW_AUTO_UPDATE_DELAY         "zpc.otw_auto_update_delay"
 #define ZPC_OTW_CACHE_PATH                "zpc.otw_cache_path"
 #define ZPC_OTW_MAX_IMAGE_SIZE            "zpc.otw_max_image_size"
 #define ZPC_OTA_CACHE_PATH                "zpc.ota_cache_path"
@@ -199,9 +201,6 @@ int zpc_config_init()
                                 "'2' For Z-Wave Long Range only.",
                                 DEFAULT_INCLUSION_PROTOCOL_PREFERENCE);
 
-    status |= config_add_flag(ZPC_CONFIG_NCP_VERSION, "Print the NCP firmaware version and exit");
-    status |= config_add_string(ZPC_CONFIG_NCP_UPDATE, "Update the NCP firmware and exit", "");
-
     status |= config_add_int(ZPC_BASIC_DEVICE_TYPE,
                              "The ZPC Basic Device Type identification that will "
                              "be used in the ZPC Node Information Frames",
@@ -214,6 +213,9 @@ int zpc_config_init()
                              "The ZPC Specific Device Type identification that "
                              "will be used in the ZPC Node Information Frame",
                              SPECIFIC_TYPE_NOT_USED);
+    status |= config_add_bool(ZPC_OTW_AUTO_UPDATE, "Offer the configured NCP firmware once after startup", false);
+    status |= config_add_string(ZPC_OTW_IMAGE_PATH, "Host GBL image for automatic NCP firmware update", "");
+    status |= config_add_int(ZPC_OTW_AUTO_UPDATE_DELAY, "Delay in seconds after startup before automatic NCP firmware update", DEFAULT_OTW_AUTO_UPDATE_DELAY);
     status |= config_add_string(ZPC_OTW_CACHE_PATH, "OTW cache path", DEFAULT_OTW_CACHE_PATH);
     status |= config_add_int(ZPC_OTW_MAX_IMAGE_SIZE, "Maximum OTW image size in bytes", DEFAULT_OTW_MAX_IMAGE_SIZE);
     status |= config_add_string(ZPC_OTA_CACHE_PATH, "OTA cache path", DEFAULT_OTA_CACHE_PATH);
@@ -325,13 +327,17 @@ sl_status_t zpc_config_fixt_setup()
     status |= config_get_as_string(ZPC_INCLUSION_PROTOCOL_PREFERENCE, &config.inclusion_protocol_preference);
     status |= config_get_as_string(ZPC_CONNECTION_LOG_FILE, &config.connection_log_file);
 
-    config.ncp_version = config_has_flag(ZPC_CONFIG_NCP_VERSION) == CONFIG_STATUS_OK;
-    status |= config_get_as_string(ZPC_CONFIG_NCP_UPDATE, &config.ncp_update_filename);
-
     config.zpc_basic_device_type    = (uint8_t)config_get_int_safe(ZPC_BASIC_DEVICE_TYPE);
     config.zpc_generic_device_type  = (uint8_t)config_get_int_safe(ZPC_GENERIC_DEVICE_TYPE);
     config.zpc_specific_device_type = (uint8_t)config_get_int_safe(ZPC_SPECIFIC_DEVICE_TYPE);
 
+    status |= config_get_as_bool(ZPC_OTW_AUTO_UPDATE, &config.otw_auto_update);
+    status |= config_get_as_string(ZPC_OTW_IMAGE_PATH, &config.otw_image_path);
+    status |= config_get_as_int(ZPC_OTW_AUTO_UPDATE_DELAY, &config.otw_auto_update_delay);
+    if (config.otw_auto_update_delay < 0) {
+        sl_log_error(LOG_TAG, "Invalid zpc.otw_auto_update_delay: %d (must be nonnegative)", config.otw_auto_update_delay);
+        status |= CONFIG_STATUS_ERROR;
+    }
     status |= config_get_as_string(ZPC_OTW_CACHE_PATH, &config.otw_cache_path);
     status |= config_get_as_int(ZPC_OTW_MAX_IMAGE_SIZE, &config.otw_max_image_size);
     if (config.otw_max_image_size < 0) {

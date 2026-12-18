@@ -27,7 +27,7 @@ namespace otw
           zwave_component::get_ncp_link(),
           [] {
               const auto *config = zpc_get_config();
-              return coordinator_settings {config->otw_cache_path, static_cast<size_t>(config->otw_max_image_size)};
+              return coordinator_settings {config->otw_cache_path, static_cast<size_t>(config->otw_max_image_size), config->otw_auto_update, config->otw_image_path, std::chrono::seconds(config->otw_auto_update_delay)};
           },
           [] {
               // Read the upstream queues first, then the state they can change.

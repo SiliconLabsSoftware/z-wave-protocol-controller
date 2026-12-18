@@ -305,7 +305,9 @@ int main(int argc, char **argv)
        * This component will trigger an update callback for all attributes under our current HomeID.
        * It must be initialized after handler threads are ready to process callbacks.
        */
-      .add("ZPC Attribute Store", zpc_attribute_store_init);
+      .add("ZPC Attribute Store", zpc_attribute_store_init)
+      // Install after initialization and before any component worker starts.
+      .add("Stop signals", setup_signal_handlers);
 
     // Initialize all components in the order specified above.
     // Threads will be started automatically after all components are initialized.
@@ -313,12 +315,6 @@ int main(int argc, char **argv)
     status = builder.initialize_all();
     if (status != SL_STATUS_OK) {
         sl_log_critical(LOG_TAG.data(), "Failed to initialize components: %d\n", status);
-        return -1;
-    }
-
-    status = setup_signal_handlers();
-    if (status != SL_STATUS_OK) {
-        sl_log_critical(LOG_TAG.data(), "Failed to setup signal handlers\n");
         return -1;
     }
 

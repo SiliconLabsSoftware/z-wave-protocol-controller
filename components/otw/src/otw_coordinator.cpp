@@ -36,8 +36,8 @@ namespace otw
         }
     }  // namespace
 
-    coordinator::coordinator(zwave_component::ncp_link &link, std::function<coordinator_settings()> settings, std::function<bool()> network_busy, std::function<void()> connection_lost, bootloader_factory make_bootloader) :
-      threading::threading("NCP firmware update"), link_(link), settings_(std::move(settings)), network_busy_(std::move(network_busy)), connection_lost_(std::move(connection_lost)), transport_(link_, [this] { return stopped(); }), make_bootloader_(std::move(make_bootloader))
+    coordinator::coordinator(zwave_component::ncp_link &link, std::function<coordinator_settings()> settings, std::function<bool()> network_busy, std::function<void()> connection_lost, bootloader_factory make_bootloader, std::function<std::chrono::steady_clock::time_point()> now) :
+      threading::threading("NCP firmware update"), link_(link), settings_(std::move(settings)), network_busy_(std::move(network_busy)), connection_lost_(std::move(connection_lost)), transport_(link_, [this] { return stopped(); }), make_bootloader_(std::move(make_bootloader)), now_(std::move(now))
     {}
 
     coordinator::~coordinator()
@@ -47,9 +47,8 @@ namespace otw
 
     sl_status_t coordinator::initialize()
     {
-        const auto config = settings_();
-        image_directory_  = config.image_directory;
-        images_.emplace(image_directory_, config.max_image_size);
+        config_ = settings_();
+        images_.emplace(config_.image_directory, config_.max_image_size);
         mqtt_api_.emplace(*images_, *this);
         update_info();
 
@@ -109,15 +108,78 @@ namespace otw
 
     void coordinator::run()
     {
+        if (!auto_armed_) {
+            auto_armed_ = true;
+            if (config_.auto_update) {
+                auto_deadline_ = now_() + config_.auto_update_delay;
+            }
+        }
+        check_auto_update();
         if (const auto request = requests_.pop(wait_slice.count()); request && !stopped()) {
             const auto completion = update(*request);
-            request_pending_      = false;
-            if (completion.reopen_mqtt && !stopped()) {
-                disable_filter();
+            check_auto_update();
+            finish_request(*request, completion);
+        }
+    }
+
+    void coordinator::publish_outcome(bool automatic, const result &outcome, const std::optional<ncp_info> &versions)
+    {
+        if (!automatic) {
+            // Preserve the active manual outcome as Info's latest completion.
+            check_auto_update();
+        } else if (outcome.status != reason::success && outcome.status != reason::stopped) {
+            sl_log_warning(log_tag, "Automatic NCP firmware update failed: %s", outcome.detail.c_str());
+        }
+        mqtt_api_->publish_completion(outcome, versions);
+    }
+
+    void coordinator::check_auto_update()
+    {
+        if (stopped() || !auto_deadline_ || now_() < *auto_deadline_) {
+            return;
+        }
+        auto_deadline_.reset();  // Consume once, including admission refusals.
+        if (request_pending_.exchange(true)) {
+            sl_log_warning(log_tag, "Automatic NCP firmware update refused: already running.");
+            mqtt_api_->publish_completion({reason::already_running, {}, "An NCP firmware update is already running."});
+            return;
+        }
+        start_request request {config_.image_path.string(), {}, true};
+        const auto completion = update(request);
+        finish_request(request, completion);
+    }
+
+    void coordinator::finish_request(const start_request &request, const request_completion &completion)
+    {
+        request_pending_ = false;
+        if (completion.reopen_mqtt && !stopped()) {
+            disable_filter();
+        }
+        if (completion.refusal && !stopped()) {
+            if (!request.automatic) {
+                request.reply(*completion.refusal);
+                return;
             }
-            if (completion.refusal && !stopped()) {
-                request->reply(*completion.refusal);
+            reason status = reason::invalid_image;
+            switch (*completion.refusal) {
+                case admission_status::ota_in_progress:
+                    status = reason::ota_in_progress;
+                    break;
+                case admission_status::network_busy:
+                    status = reason::network_busy;
+                    break;
+                case admission_status::not_supported:
+                    status = reason::not_supported;
+                    break;
+                case admission_status::serial_error:
+                    status = reason::serial_error;
+                    break;
+                default:
+                    break;
             }
+            const auto *detail = status == reason::ota_in_progress ? "Abort the end-node OTA via OTA/Abort first." : "Automatic NCP firmware update refused.";
+            sl_log_warning(log_tag, "%s", detail);
+            mqtt_api_->publish_completion({status, {}, detail});
         }
     }
 
@@ -193,39 +255,45 @@ namespace otw
 
     coordinator::request_completion coordinator::update(const start_request &request)
     {
-        auto admission  = check_activity();
+        auto admission = check_activity();
+        if (admission != admission_status::accepted) {
+            return {admission};
+        }
         auto bootloader = make_bootloader_(transport_);
         session update_session(link_, *bootloader, transport_);
         std::vector<uint8_t> image;
-        if (admission == admission_status::accepted) {
+        auto path = std::filesystem::path(request.image_name);
+        if (!request.automatic) {
             if (!image_store::valid_name(request.image_name)) {
                 admission = admission_status::invalid_image;
             } else {
-                const auto path = image_directory_ / request.image_name;
+                path = config_.image_directory / request.image_name;
                 std::error_code error;
                 const auto type = std::filesystem::symlink_status(path, error).type();
                 if (type == std::filesystem::file_type::not_found) {
                     admission = admission_status::image_not_found;
                 } else if (type != std::filesystem::file_type::regular) {
                     admission = admission_status::invalid_image;
-                } else {
-                    const auto prepared = update_session.prepare(path, image);
-                    switch (prepared.status) {
-                        case reason::success:
-                            break;
-                        case reason::not_supported:
-                            admission = admission_status::not_supported;
-                            break;
-                        case reason::serial_error:
-                            admission = admission_status::serial_error;
-                            break;
-                        default:
-                            admission = admission_status::invalid_image;
-                            break;
-                    }
                 }
             }
         }
+        if (admission == admission_status::accepted) {
+            const auto prepared = update_session.prepare(path, image);
+            switch (prepared.status) {
+                case reason::success:
+                    break;
+                case reason::not_supported:
+                    admission = admission_status::not_supported;
+                    break;
+                case reason::serial_error:
+                    admission = admission_status::serial_error;
+                    break;
+                default:
+                    admission = admission_status::invalid_image;
+                    break;
+            }
+        }
+
         if (stopped()) {
             return {};
         }
@@ -246,7 +314,9 @@ namespace otw
             return {admission, true};
         }
 
-        request.reply(admission_status::accepted);
+        if (request.reply) {
+            request.reply(admission_status::accepted);
+        }
         OTWMqttApi::publish_progress(update_state::suspending_zwave_api, 0, image.size());
         const auto sessions_remained = flush_tx();
         if (stopped()) {
@@ -254,7 +324,7 @@ namespace otw
             return {};
         }
         if (!sessions_remained) {
-            mqtt_api_->publish_completion({reason::resume_failed, {}, "Could not request the Z-Wave TX queue flush."});
+            publish_outcome(request.automatic, {reason::resume_failed, {}, "Could not request the Z-Wave TX queue flush."});
             return {{}, true};
         }
         if (*sessions_remained) {
@@ -293,7 +363,7 @@ namespace otw
             if (outcome.status == reason::success) {
                 outcome = {reason::resume_failed, {}, "Could not reconnect to the Z-Wave NCP.", outcome.ncp_in_bootloader};
             }
-            mqtt_api_->publish_completion(outcome);
+            publish_outcome(request.automatic, outcome);
             connection_lost_();
             return {};
         }
@@ -310,7 +380,7 @@ namespace otw
         if ((refreshed != SL_STATUS_OK || reopened != SL_STATUS_OK) && outcome.status == reason::success) {
             outcome = {reason::resume_failed, {}, "Could not restore Z-Wave network operation.", outcome.ncp_in_bootloader};
         }
-        mqtt_api_->publish_completion(outcome, versions);
+        publish_outcome(request.automatic, outcome, versions);
         if (reopened != SL_STATUS_OK) {
             sl_log_error(log_tag, "Could not reopen the Z-Wave TX queue.");
             threading::threading::kill_switch_activate();

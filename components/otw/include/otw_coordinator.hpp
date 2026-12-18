@@ -18,19 +18,28 @@
 #include "component_connector_common_events.hpp"
 #include "otw_mqtt_api.hpp"
 #include <condition_variable>
+#include <chrono>
 
 namespace otw
 {
     struct coordinator_settings {
             std::filesystem::path image_directory;
             size_t max_image_size;
+            bool auto_update = false;
+            std::filesystem::path image_path;
+            std::chrono::seconds auto_update_delay {20};
     };
 
     class coordinator final : public Initializable, public threading::threading, public update_requests
     {
         public:
             using bootloader_factory = std::function<std::unique_ptr<gecko_btl::bootloader>(gecko_btl::transport &)>;
-            coordinator(zwave_component::ncp_link &link, std::function<coordinator_settings()> settings, std::function<bool()> network_busy, std::function<void()> connection_lost, bootloader_factory make_bootloader = gecko_btl::make_gecko_bootloader);
+            coordinator(zwave_component::ncp_link &link,
+                        std::function<coordinator_settings()> settings,
+                        std::function<bool()> network_busy,
+                        std::function<void()> connection_lost,
+                        bootloader_factory make_bootloader                         = gecko_btl::make_gecko_bootloader,
+                        std::function<std::chrono::steady_clock::time_point()> now = std::chrono::steady_clock::now);
             ~coordinator() override;
 
             sl_status_t initialize() override;
@@ -45,6 +54,7 @@ namespace otw
             struct start_request {
                     std::string image_name;
                     std::function<void(admission_status)> reply;
+                    bool automatic = false;
             };
 
             struct flush_report {
@@ -60,7 +70,13 @@ namespace otw
             };
 
             void run() override;
+            void check_auto_update();
+            void publish_outcome(bool automatic, const result &outcome, const std::optional<ncp_info> &versions = {});
+            coordinator_settings config_;
+            bool auto_armed_ = false;
+            std::optional<std::chrono::steady_clock::time_point> auto_deadline_;
             bool stopped() const;
+            void finish_request(const start_request &request, const request_completion &completion);
             request_completion update(const start_request &request);
             admission_status check_activity();
             std::optional<bool> query(event request);
@@ -78,9 +94,9 @@ namespace otw
             std::shared_ptr<flush_report> flush_ = std::make_shared<flush_report>();
             ncp_transport transport_;
             bootloader_factory make_bootloader_;
+            std::function<std::chrono::steady_clock::time_point()> now_;
             std::optional<filesystem_image_store> images_;
             std::optional<OTWMqttApi> mqtt_api_;
-            std::filesystem::path image_directory_;
             ::threading::safe_queue<start_request> requests_;
             std::atomic<bool> request_pending_ {false};
             std::mutex info_mutex_;

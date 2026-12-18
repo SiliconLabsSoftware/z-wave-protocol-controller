@@ -209,6 +209,27 @@ class Coordinator : public Test
             worker->start();
         }
 
+        std::atomic<int> elapsed_seconds {0};
+        void automatic_worker(std::filesystem::path path, std::chrono::seconds delay = std::chrono::seconds(20), bool enabled = true)
+        {
+            worker->shutdown();
+            worker.reset();
+            recorded.subscriptions.clear();  // Drop callbacks belonging to the previous test worker.
+            worker = std::make_unique<coordinator>(
+              link,
+              [this, path, delay, enabled] { return coordinator_settings {directory, image.size(), enabled, path, delay}; },
+              [this] { return network_busy.load(); },
+              [this] { recorded.add("connection:lost"); },
+              [this](gecko_btl::transport &) { return std::move(boot); },
+              [this] {
+                  const auto now = std::chrono::steady_clock::time_point {} + std::chrono::seconds(elapsed_seconds.load());
+                  recorded.add("clock:read");
+                  return now;
+              });
+            expect_info(supported_series);
+            ASSERT_EQ(worker->initialize(), SL_STATUS_OK);
+        }
+
         void TearDown() override
         {
             if (worker) {
@@ -649,4 +670,125 @@ TEST_F(Coordinator, StoppedSessionAbandonsUpdate)
     ASSERT_EQ(worker->shutdown(), 0);
 
     EXPECT_THAT(recorded.snapshot(), ElementsAre("filter:on", "start:accepted", "suspending_zwave_api", "tx:request", "entering_bootloader", "session:stopped"));
+}
+
+// D1: initialization does not arm the deadline; worker startup establishes time zero.
+TEST_F(Coordinator, AutoTimerStartsWithWorkerAndFiresOnce)
+{
+    automatic_worker(directory / "missing.gbl");
+    EXPECT_THAT(recorded.snapshot(), IsEmpty());
+    worker->start();
+    ASSERT_TRUE(recorded.await("clock:read"));
+    network_busy    = true;
+    elapsed_seconds = 19;  // One second before the configured deadline.
+    start();               // Worker checkpoint proves the deadline has been checked without firing.
+    ASSERT_TRUE(recorded.await("start:network_busy"));
+    EXPECT_THAT(recorded.snapshot(), Not(Contains("done:invalid_image")));
+    network_busy    = false;
+    elapsed_seconds = 20;  // Default configured delay, no wall clock sleep.
+    ASSERT_TRUE(recorded.await("done:invalid_image"));
+    worker->shutdown();
+    const auto events = recorded.snapshot();
+    EXPECT_EQ(std::count(events.begin(), events.end(), "done:invalid_image"), 1);  // A refusal consumes the one shot.
+}
+// D1: disabled automatic updates do not consult the timer or attempt the image.
+TEST_F(Coordinator, AutoDisabledDoesNothing)
+{
+    automatic_worker(directory / "missing.gbl", std::chrono::seconds(0), false);
+    network_busy = true;
+    worker->start();
+    start();  // Synchronize with a real worker request instead of sleeping.
+    ASSERT_TRUE(recorded.await("start:network_busy"));
+    EXPECT_THAT(recorded.snapshot(), ElementsAre("start:network_busy"));
+}
+// D5: auto admission refusals use Progress rather than the manual Start reply.
+TEST_F(Coordinator, AutoOtaRefusalDoesNotSuspend)
+{
+    automatic_worker(directory / image_name, std::chrono::seconds(0));
+    active_ota = true;
+    worker->start();
+    ASSERT_TRUE(recorded.await("done:ota_in_progress"));
+    worker->shutdown();
+    EXPECT_THAT(recorded.snapshot(), Contains("done:ota_in_progress"));
+    EXPECT_THAT(recorded.snapshot(), Not(Contains("filter:on")));
+}
+// An enabled empty host path fails admission without stopping normal operation.
+TEST_F(Coordinator, AutoEmptyPathRefused)
+{
+    automatic_worker({}, std::chrono::seconds(0));
+    worker->start();
+    ASSERT_TRUE(recorded.await("done:invalid_image"));
+    worker->shutdown();
+    EXPECT_FALSE(threading::threading::is_kill_switch_activated());
+}
+// Host paths bypass the cache filename rule and use the same session/reconnect path.
+TEST_F(Coordinator, AutoHostImageUsesSession)
+{
+    automatic_worker(directory / image_name, std::chrono::seconds(0));
+    prepare_image();
+    EXPECT_CALL(link, enter_bootloader()).WillOnce(Return(SL_STATUS_OK));
+    EXPECT_CALL(*boot, wait_for_menu()).WillOnce(Return(gecko_btl::result {gecko_btl::result_status::success}));
+    EXPECT_CALL(*boot, upload(_, _)).WillOnce(Return(gecko_btl::result {gecko_btl::result_status::file_error, 0x18, "file error 0x18"}));  // Same-image bootloader rejection.
+    EXPECT_CALL(*boot, run()).WillOnce(Return(gecko_btl::result {gecko_btl::result_status::success}));
+    application_started();
+    EXPECT_CALL(link, reconnect()).WillOnce(Return(SL_STATUS_OK));
+    expect_info(supported_series);
+    worker->start();
+    ASSERT_TRUE(recorded.await("tx:request"));
+    flush_completed(false);
+    ASSERT_TRUE(recorded.await("done:image_rejected"));
+    ASSERT_TRUE(recorded.await("filter:off"));
+    EXPECT_THAT(recorded.snapshot(), Not(Contains("start:accepted")));
+}
+// D5: a timer elapsed during a manual update is refused once before its final outcome.
+TEST_F(Coordinator, AutoExpiryDuringManualIsNotReplayed)
+{
+    automatic_worker(directory / "missing.gbl");
+    prepare_image();
+    EXPECT_CALL(link, enter_bootloader()).WillOnce(Return(SL_STATUS_OK));
+    EXPECT_CALL(*boot, wait_for_menu()).WillOnce([this] {
+        elapsed_seconds = 20;  // Expire the default delay while the manual session owns admission.
+        return gecko_btl::result {gecko_btl::result_status::no_menu};
+    });
+    EXPECT_CALL(link, reconnect()).WillOnce(Return(SL_STATUS_OK));
+    expect_info(supported_series);
+    worker->start();
+    ASSERT_TRUE(recorded.await("clock:read"));
+    start();
+    ASSERT_TRUE(recorded.await("tx:request"));
+    flush_completed(false);
+    ASSERT_TRUE(recorded.await("filter:off"));
+    worker->shutdown();
+    const auto events    = recorded.snapshot();
+    const auto automatic = std::find(events.begin(), events.end(), "done:already_running");
+    const auto manual    = std::find(events.begin(), events.end(), "done:no_bootloader");
+    ASSERT_NE(automatic, events.end());
+    ASSERT_NE(manual, events.end());
+    EXPECT_LT(automatic, manual);
+    EXPECT_EQ(std::count(events.begin(), events.end(), "done:already_running"), 1);  // Consumed without retry.
+    EXPECT_THAT(events, Not(Contains("done:invalid_image")));
+}
+// A stop requested before worker startup suppresses even an immediately due auto attempt.
+TEST_F(Coordinator, StopSuppressesAutomaticUpdate)
+{
+    automatic_worker(directory / "missing.gbl", std::chrono::seconds(0));
+    worker->shutdown();
+    EXPECT_THAT(recorded.snapshot(), IsEmpty());
+}
+
+// An auto network refusal consumes the timer while the worker continues serving requests.
+TEST_F(Coordinator, AutoNetworkBusyIsNotRetried)
+{
+    automatic_worker(directory / image_name, std::chrono::seconds(0));
+    network_busy = true;
+    worker->start();
+    ASSERT_TRUE(recorded.await("done:network_busy"));
+    // Later manual work proves the worker stays live beyond the consumed deadline.
+    elapsed_seconds = 100;  // Well past the zero-second auto deadline.
+    start();
+    ASSERT_TRUE(recorded.await("start:network_busy"));
+    worker->shutdown();
+    const auto events = recorded.snapshot();
+    EXPECT_EQ(std::count(events.begin(), events.end(), "done:network_busy"), 1);
+    EXPECT_THAT(events, Not(Contains("filter:on")));
 }
