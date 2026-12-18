@@ -76,6 +76,7 @@ namespace otw
             bool auto_armed_ = false;
             std::optional<std::chrono::steady_clock::time_point> auto_deadline_;
             bool stopped() const;
+            void handle_request(const start_request &request);
             void finish_request(const start_request &request, const request_completion &completion);
             request_completion update(const start_request &request);
             admission_status check_activity();
@@ -98,6 +99,7 @@ namespace otw
             std::optional<filesystem_image_store> images_;
             std::optional<OTWMqttApi> mqtt_api_;
             ::threading::safe_queue<start_request> requests_;
+            bool admitted_ = false;  // Owned by the worker.
             std::atomic<bool> request_pending_ {false};
             std::mutex info_mutex_;
             std::optional<ncp_info> info_;

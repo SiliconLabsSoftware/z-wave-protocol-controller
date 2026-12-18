@@ -12,6 +12,10 @@
  *****************************************************************************/
 
 #include "otw_coordinator.hpp"
+#include "otw_stop.hpp"
+#include <csignal>
+#include <cstdlib>
+#include <unistd.h>
 #include "component_connector_types.hpp"
 
 #include <gmock/gmock.h>
@@ -241,6 +245,24 @@ class Coordinator : public Test
             std::filesystem::remove_all(directory);
             mqtt_reports = nullptr;
             current      = nullptr;
+        }
+
+        static void await_update_end()
+        {
+            const auto deadline = std::chrono::steady_clock::now() + wait_limit;
+            while (update_running() && std::chrono::steady_clock::now() < deadline) {
+                std::this_thread::yield();
+            }
+            EXPECT_FALSE(update_running());
+        }
+
+        [[noreturn]] void exit_signal_test()
+        {
+            TearDown();
+            EXPECT_TRUE(Mock::VerifyAndClearExpectations(&link));
+            // std::exit flushes LLVM profiles but skips the fixture's stack destructor.
+            Mock::AllowLeak(&link);
+            std::exit(HasFailure() ? 1 : 0);
         }
 
         void expect_info(uint8_t series)
@@ -791,4 +813,169 @@ TEST_F(Coordinator, AutoNetworkBusyIsNotRetried)
     const auto events = recorded.snapshot();
     EXPECT_EQ(std::count(events.begin(), events.end(), "done:network_busy"), 1);
     EXPECT_THAT(events, Not(Contains("filter:on")));
+}
+
+// D23: either first signal permits the actual manual entry point to finish recovery.
+TEST_F(Coordinator, FirstSignalFinishesAdmittedUpdate)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    for (const int signal: {SIGINT, SIGTERM}) {
+        EXPECT_EXIT(
+          {
+              if (setup_stop_signals() != SL_STATUS_OK)
+                  _exit(1);
+              prepare_image();
+              EXPECT_CALL(link, enter_bootloader()).WillOnce(Return(SL_STATUS_OK));
+              EXPECT_CALL(*boot, wait_for_menu()).WillOnce(Return(gecko_btl::result {gecko_btl::result_status::no_menu}));
+              EXPECT_CALL(link, reconnect()).WillOnce(Return(SL_STATUS_OK));
+              expect_info(supported_series);
+              start();
+              if (!recorded.await("tx:request"))
+                  _exit(1);
+              raise(signal);
+              poll_stop_signals();
+              EXPECT_FALSE(threading::threading::is_kill_switch_activated());
+              EXPECT_TRUE(update_running());
+              flush_completed(false);
+              if (!recorded.await("filter:off"))
+                  _exit(1);
+              worker->shutdown();
+              poll_stop_signals();
+              EXPECT_TRUE(threading::threading::is_kill_switch_activated());
+              EXPECT_FALSE(update_running());
+              EXPECT_THAT(recorded.snapshot(), Contains("done:no_bootloader"));
+              exit_signal_test();
+          },
+          ExitedWithCode(0),
+          "");
+    }
+}
+// D23: a second real signal stops the admitted session before reconnect without a main poll.
+TEST_F(Coordinator, SecondSignalAbandonsAdmittedUpdate)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    for (const int signal: {SIGINT, SIGTERM}) {
+        EXPECT_EXIT(
+          {
+              if (setup_stop_signals() != SL_STATUS_OK)
+                  _exit(1);
+              prepare_image();
+              EXPECT_CALL(link, enter_bootloader()).WillOnce(Return(SL_STATUS_OK));
+              EXPECT_CALL(*boot, wait_for_menu()).WillOnce([&] {
+                  raise(signal);
+                  raise(signal == SIGINT ? SIGTERM : SIGINT);
+                  recorded.add("signals:sent");
+                  return gecko_btl::result {gecko_btl::result_status::no_menu};
+              });
+              start();
+              if (!recorded.await("tx:request"))
+                  _exit(1);
+              flush_completed(false);
+              if (!recorded.await("signals:sent"))
+                  _exit(1);
+              // Prove forced state ends work before local shutdown.
+              await_update_end();
+              EXPECT_THAT(recorded.snapshot(), Not(Contains(StartsWith("done:"))));
+              EXPECT_THAT(recorded.snapshot(), Not(Contains("resuming_zwave_api")));
+              exit_signal_test();
+          },
+          ExitedWithCode(0),
+          "");
+    }
+}
+// A signal during admission preparation wins the atomic stop/admission transition.
+TEST_F(Coordinator, SignalDuringPreparationPreventsAdmission)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(
+      {
+          if (setup_stop_signals() != SL_STATUS_OK)
+              _exit(1);
+          EXPECT_CALL(*boot, is_gbl_image(image)).WillOnce([this](const auto &) {
+              raise(SIGTERM);
+              recorded.add("preparation:signal");
+              return true;
+          });
+          // prepare() reads cached chip data, then observes the stop callback.
+          expect_info(supported_series);
+          start();
+          if (!recorded.await("preparation:signal"))
+              _exit(1);
+          worker->shutdown();
+          EXPECT_FALSE(update_running());
+          EXPECT_FALSE(try_begin_update());
+          exit_signal_test();
+      },
+      ExitedWithCode(0),
+      "");
+}
+// An exception after admission releases signal ownership so deferred shutdown cannot hang.
+TEST_F(Coordinator, AdmittedExceptionReleasesDeferredStop)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(
+      {
+          if (setup_stop_signals() != SL_STATUS_OK) {
+              _exit(1);
+          }
+          prepare_image();
+          EXPECT_CALL(link, enter_bootloader()).WillOnce(Return(SL_STATUS_OK));
+          EXPECT_CALL(*boot, wait_for_menu()).WillOnce(Return(gecko_btl::result {gecko_btl::result_status::no_menu}));
+          EXPECT_CALL(link, reconnect()).WillOnce([this]() -> sl_status_t {
+              recorded.add("reconnect:throws");
+              throw std::runtime_error("reconnect failed unexpectedly");
+          });
+          start();
+          if (!recorded.await("tx:request")) {
+              _exit(1);
+          }
+          raise(SIGINT);
+          flush_completed(false);
+          if (!recorded.await("reconnect:throws")) {
+              _exit(1);
+          }
+          await_update_end();
+          poll_stop_signals();
+          EXPECT_TRUE(threading::threading::is_kill_switch_activated());
+          exit_signal_test();
+      },
+      ExitedWithCode(0),
+      "");
+}
+
+// D23: a forced stop during reconnect suppresses the remaining recovery and report.
+TEST_F(Coordinator, SecondSignalDuringReconnectStopsRemainingRecovery)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(
+      {
+          if (setup_stop_signals() != SL_STATUS_OK) {
+              _exit(1);
+          }
+          prepare_image();
+          EXPECT_CALL(link, enter_bootloader()).WillOnce(Return(SL_STATUS_OK));
+          EXPECT_CALL(*boot, wait_for_menu()).WillOnce(Return(gecko_btl::result {gecko_btl::result_status::no_menu}));
+          EXPECT_CALL(link, reconnect()).WillOnce([this] {
+              raise(SIGTERM);
+              recorded.add("reconnect:signal");
+              return SL_STATUS_OK;
+          });
+          start();
+          if (!recorded.await("tx:request")) {
+              _exit(1);
+          }
+
+          // Defer the first signal while TX is paused, then deliver the second in reconnect.
+          raise(SIGINT);
+          flush_completed(false);
+          if (!recorded.await("reconnect:signal")) {
+              _exit(1);
+          }
+          await_update_end();
+          EXPECT_THAT(recorded.snapshot(), Not(Contains("network:refresh")));
+          EXPECT_THAT(recorded.snapshot(), Not(Contains(StartsWith("done:"))));
+          exit_signal_test();
+      },
+      ExitedWithCode(0),
+      "");
 }

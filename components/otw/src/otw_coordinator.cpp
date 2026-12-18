@@ -12,6 +12,7 @@
  *****************************************************************************/
 
 #include "otw_coordinator.hpp"
+#include "otw_stop.hpp"
 #include "component_connector_types.hpp"
 #include "log.h"
 
@@ -80,7 +81,7 @@ namespace otw
 
     bool coordinator::stopped() const
     {
-        return should_stop() || threading::threading::is_kill_switch_activated();
+        return should_stop() || threading::threading::is_kill_switch_activated() || stop_now();
     }
 
     std::optional<ncp_info> coordinator::info()
@@ -100,7 +101,7 @@ namespace otw
 
     void coordinator::request_start(std::string image_name, std::function<void(admission_status)> reply)
     {
-        if (stopped() || request_pending_.exchange(true)) {
+        if (stopped() || stop_requested() || request_pending_.exchange(true)) {
             return;
         }
         requests_.push({std::move(image_name), std::move(reply)});
@@ -116,9 +117,7 @@ namespace otw
         }
         check_auto_update();
         if (const auto request = requests_.pop(wait_slice.count()); request && !stopped()) {
-            const auto completion = update(*request);
-            check_auto_update();
-            finish_request(*request, completion);
+            handle_request(*request);
         }
     }
 
@@ -135,7 +134,7 @@ namespace otw
 
     void coordinator::check_auto_update()
     {
-        if (stopped() || !auto_deadline_ || now_() < *auto_deadline_) {
+        if (stopped() || stop_requested() || !auto_deadline_ || now_() < *auto_deadline_) {
             return;
         }
         auto_deadline_.reset();  // Consume once, including admission refusals.
@@ -145,8 +144,22 @@ namespace otw
             return;
         }
         start_request request {config_.image_path.string(), {}, true};
-        const auto completion = update(request);
-        finish_request(request, completion);
+        handle_request(request);
+    }
+
+    void coordinator::handle_request(const start_request &request)
+    {
+        try {
+            const auto completion = update(request);
+            check_auto_update();
+            finish_request(request, completion);
+        } catch (...) {
+            if (admitted_) {
+                admitted_ = false;
+                end_update();
+            }
+            throw;
+        }
     }
 
     void coordinator::finish_request(const start_request &request, const request_completion &completion)
@@ -154,6 +167,10 @@ namespace otw
         request_pending_ = false;
         if (completion.reopen_mqtt && !stopped()) {
             disable_filter();
+        }
+        if (admitted_) {
+            admitted_ = false;
+            end_update();
         }
         if (completion.refusal && !stopped()) {
             if (!request.automatic) {
@@ -314,6 +331,10 @@ namespace otw
             return {admission, true};
         }
 
+        if (!try_begin_update()) {
+            return {{}, true};
+        }
+        admitted_ = true;
         if (request.reply) {
             request.reply(admission_status::accepted);
         }

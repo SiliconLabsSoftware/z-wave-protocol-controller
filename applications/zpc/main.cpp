@@ -13,8 +13,6 @@
 
 #include <cstdio>
 #include <string_view>
-#include <csignal>
-#include <cstring>
 #include <thread>
 #include <chrono>
 
@@ -51,6 +49,7 @@ extern "C" {
 // Threading includes
 #include "threading.hpp"
 #include "otw_coordinator.hpp"
+#include "otw_stop.hpp"
 
 // Define LOG_TAG before including init_builder.hpp (needed for logging)
 [[maybe_unused]] static constexpr std::string_view LOG_TAG = "zpc";
@@ -76,42 +75,6 @@ extern "C" {
 #include "discovery_mqtt_api.hpp"
 #include "network_keys_dump_mqtt_api.hpp"
 #include "jamming_detection.hpp"
-
-/**
- * @brief Signal handler for SIGINT and SIGTERM
- * Activates the kill switch to gracefully shutdown all threads
- */
-static void signal_handler(int sig)
-{
-    (void)sig;
-    threading::threading::kill_switch_activate();
-}
-
-/**
- * @brief Setup signal handlers for SIGINT and SIGTERM
- *
- * Uses sigaction() instead of signal() for reliable POSIX semantics.
- */
-static sl_status_t setup_signal_handlers(void)
-{
-    struct sigaction sa;
-    std::memset(&sa, 0, sizeof(sa));
-    sa.sa_handler = signal_handler;
-    sigemptyset(&sa.sa_mask);
-    // Do not set SA_RESTART so that blocking calls (select, sleep, etc.)
-    // return with EINTR, allowing threads to check the kill switch promptly.
-    sa.sa_flags = 0;
-
-    if (sigaction(SIGINT, &sa, nullptr) != 0) {
-        return SL_STATUS_FAIL;
-    }
-
-    if (sigaction(SIGTERM, &sa, nullptr) != 0) {
-        return SL_STATUS_FAIL;
-    }
-
-    return SL_STATUS_OK;
-}
 
 /**
  * @brief Setup system configuration and logging
@@ -307,7 +270,7 @@ int main(int argc, char **argv)
        */
       .add("ZPC Attribute Store", zpc_attribute_store_init)
       // Install after initialization and before any component worker starts.
-      .add("Stop signals", setup_signal_handlers);
+      .add("Stop signals", otw::setup_stop_signals);
 
     // Initialize all components in the order specified above.
     // Threads will be started automatically after all components are initialized.
@@ -318,10 +281,12 @@ int main(int argc, char **argv)
         return -1;
     }
 
-    // Main event loop: wait for shutdown signal (SIGINT or SIGTERM).
-    // All actual work is performed by background threads, so the main thread
-    // simply polls the kill switch and sleeps until shutdown is requested.
-    while (!threading::threading::is_kill_switch_activated()) {
+    // Apply pending shutdown signals while the workers remain active.
+    while (true) {
+        otw::poll_stop_signals();
+        if (threading::threading::is_kill_switch_activated()) {
+            break;
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
