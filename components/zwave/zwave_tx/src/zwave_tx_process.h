@@ -218,6 +218,24 @@ void zwave_tx_process_log_state();
 sl_status_t zwave_tx_process_flush_queue_reset_step();
 
 /**
+ * @brief Called from the TX process thread when a flush started by
+ *        zwave_tx_process_flush_queue() ends.
+ *
+ * @param sessions_remained true if some sessions could not be dropped.
+ */
+typedef void (*zwave_tx_flush_callback_t)(bool sessions_remained);
+
+/**
+ * @brief Initiates a flush of the Tx Queue, outside of a reset.
+ *
+ * Tx Queue will be closed for new elements until calling
+ * zwave_tx_process_open_tx_queue();
+ *
+ * @param callback Invoked from the TX process thread when the flush ends.
+ */
+sl_status_t zwave_tx_process_flush_queue(zwave_tx_flush_callback_t callback);
+
+/**
  * @brief (Re-)opens the Z-Wave Tx Queue to accept frames.
  */
 void zwave_tx_process_open_tx_queue();

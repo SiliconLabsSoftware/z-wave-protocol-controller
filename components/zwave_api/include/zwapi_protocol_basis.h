@@ -689,7 +689,12 @@ sl_status_t zwapi_set_long_range_channel(zwave_lr_channel_t lr_channel);
 /**
  * @brief Enable Auto Programming mode
  *
- * @returns SL_STATUS_OK or SL_STATUS_FAIL.
+ * On success, the Z-Wave API is suspended: calls from any other thread are
+ * refused until zwapi_resume() is called.
+ *
+ * @returns SL_STATUS_OK on success, SL_STATUS_NOT_SUPPORTED if the module does
+ * not support it, SL_STATUS_BUSY if another thread suspended the Z-Wave API,
+ * SL_STATUS_FAIL otherwise.
  *
  * aka ZW_AutoProgrammingEnable
  */

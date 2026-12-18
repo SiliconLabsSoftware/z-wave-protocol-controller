@@ -1,4 +1,5 @@
 add_subdirectory(crc16_ccitt)
+add_subdirectory(gecko_btl)
 add_subdirectory(common)
 add_subdirectory(config)
 add_subdirectory(datastore)
@@ -42,6 +43,7 @@ math(EXPR COMPONENT_ATTRIBUTE_BASE "${COMPONENT_ATTRIBUTE_BASE} + ${COMPONENT_AT
 add_subdirectory(device_interviewer)
 math(EXPR COMPONENT_EVENT_BASE "${COMPONENT_EVENT_BASE} + ${COMPONENT_EVENT_BASE_STEP}")
 math(EXPR COMPONENT_ATTRIBUTE_BASE "${COMPONENT_ATTRIBUTE_BASE} + ${COMPONENT_ATTRIBUTE_BASE_STEP}")
+add_subdirectory(otw)
 add_subdirectory(ota)
 math(EXPR COMPONENT_EVENT_BASE "${COMPONENT_EVENT_BASE} + ${COMPONENT_EVENT_BASE_STEP}")
 math(EXPR COMPONENT_ATTRIBUTE_BASE "${COMPONENT_ATTRIBUTE_BASE} + ${COMPONENT_ATTRIBUTE_BASE_STEP}")

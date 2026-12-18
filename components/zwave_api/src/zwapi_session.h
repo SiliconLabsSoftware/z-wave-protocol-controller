@@ -121,6 +121,23 @@ sl_status_t zwapi_session_send_frame_with_response(uint8_t command, const uint8_
 sl_status_t zwapi_session_send_frame_no_ack(uint8_t command, const uint8_t *payload_buffer, uint8_t payload_buffer_length);
 
 /**
+ * @brief Same as zwapi_session_send_frame_no_ack(), and if the frame has been
+ * written, suspend the session in the same critical section.
+ *
+ * While suspended, the session functions that access the serial device
+ * return SL_STATUS_BUSY (or do nothing) when called from another thread than
+ * the calling one, and never report a lost connection. Cleared by
+ * zwapi_session_resume() only.
+ */
+sl_status_t zwapi_session_send_frame_no_ack_and_suspend(uint8_t command, const uint8_t *payload_buffer, uint8_t payload_buffer_length);
+
+/** Suspend for the current thread without writing to the serial device. */
+sl_status_t zwapi_session_suspend(void);
+
+/** Clear the suspended state. */
+void zwapi_session_resume(void);
+
+/**
  * @brief Loads the received frames from the serial device into the
  * zwapi_session receive queue
  *

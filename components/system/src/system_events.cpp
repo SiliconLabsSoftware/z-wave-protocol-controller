@@ -15,8 +15,10 @@
 #include "component_connector.hpp"
 #include "component_connector_types.hpp"
 #include "component_connector_common_events.hpp"
+#include "mqtt_handler.hpp"
 #include "zwave_controller_callbacks.h"
 #include "zwave_network_management.h"
+#include "zwave_tx_process.h"
 #include "zwave_network_management_remove_failed_report.h"
 #include "zwave_command_class_utils.hpp"
 #include "zpc_attribute_store_network_helper.h"
@@ -24,6 +26,7 @@
 #include "log.h"
 #include <string_view>
 #include <cstring>
+#include <variant>
 
 [[maybe_unused]] static constexpr std::string_view LOG_TAG = "system";
 
@@ -76,6 +79,17 @@ sl_status_t system_events::initialize()
     if (status != SL_STATUS_OK) {
         sl_log_error(LOG_TAG.data(), "Failed to register factory-reset notification step: %d", status);
     }
+
+    component_connector connector;
+    using events = zwave_command_class::component_connector_common_events_t;
+    connector.connect_typed<events, std::monostate>(events::COMPONENT_CONNECTOR_TX_QUEUE_FLUSH_REQUESTED, [](const std::monostate &) { return zwave_tx_process_flush_queue(&system_events::on_tx_queue_flushed); });
+    connector.connect_typed<zwave_command_class::component_connector_common_events_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_TX_QUEUE_REOPEN_REQUESTED, []() { zwave_tx_process_open_tx_queue(); });
+    connector.connect_typed<zwave_command_class::component_connector_common_events_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_NETWORK_INFORMATION_REFRESH_REQUESTED, []() { zwave_network_management_refresh_network_information(); });
+    connector.connect_typed<events, std::monostate, bool>(events::COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_ON, [](const std::monostate &, bool &enabled) {
+        enabled = zwave_component::mqtt_handler::get_instance().try_enable_request_filter();
+        return SL_STATUS_OK;
+    });
+    connector.connect_typed<events>(events::COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_OFF, []() { zwave_component::mqtt_handler::get_instance().disable_request_filter(); });
     return status;
 }
 
@@ -198,6 +212,15 @@ sl_status_t system_events::on_factory_reset_step()
     // handler.
     factory_reset_pending.store(true);
     return SL_STATUS_NOT_AVAILABLE;
+}
+
+void system_events::on_tx_queue_flushed(bool sessions_remained)
+{
+    zwave_command_class::component_connector_tx_queue_flush_complete_payload_t payload;
+    payload.sessions_remained = sessions_remained;
+
+    component_connector connector;
+    connector.fire_event(static_cast<uint32_t>(zwave_command_class::component_connector_common_events_t::COMPONENT_CONNECTOR_TX_QUEUE_FLUSH_COMPLETE), payload);
 }
 
 void system_events::on_node_exclusion_started(zwave_node_id_t node_id)

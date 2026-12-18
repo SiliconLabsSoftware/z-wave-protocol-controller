@@ -112,29 +112,24 @@ void component_connector::run()
             }
 
             // Set result promise if present
-            if (event_data.result_promise) {
-                if (result.has_value()) {
-                    event_data.result_promise->set_value(result);
-                } else {
-                    // No result provided, set empty any
-                    event_data.result_promise->set_value(std::any {});
-                }
+            if (event_data.complete) {
+                event_data.complete(status, result);
             }
         } catch (const std::exception &e) {
             sl_log_error(LOG_TAG.data(), "Exception processing event %u: %s", event_data.event, e.what());
             if (event_data.status_promise) {
                 event_data.status_promise->set_value(SL_STATUS_FAIL);
             }
-            if (event_data.result_promise) {
-                event_data.result_promise->set_value(std::any {});
+            if (event_data.complete) {
+                event_data.complete(SL_STATUS_FAIL, {});
             }
         } catch (...) {
             sl_log_error(LOG_TAG.data(), "Unknown exception processing event %u", event_data.event);
             if (event_data.status_promise) {
                 event_data.status_promise->set_value(SL_STATUS_FAIL);
             }
-            if (event_data.result_promise) {
-                event_data.result_promise->set_value(std::any {});
+            if (event_data.complete) {
+                event_data.complete(SL_STATUS_FAIL, {});
             }
         }
     }

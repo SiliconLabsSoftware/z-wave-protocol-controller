@@ -468,6 +468,7 @@ namespace zwave_component
         network_management_event_data ev;
         ev.event = network_management_event_t::MQTT_CB_EVENT;
         ev.data  = std::make_any<std::string>(message);
+        ++pending_mqtt_requests;
         network_management_handler::event_queue.push(ev);
     }
 
@@ -486,6 +487,7 @@ namespace zwave_component
                 case network_management_event_t::MQTT_CB_EVENT: {
                     const std::string &message = std::any_cast<const std::string &>(ev.value().data);
                     network_management_handler::write_topic_received(message);
+                    --pending_mqtt_requests;
                 } break;
 
                 default:
@@ -517,6 +519,11 @@ namespace zwave_component
     {
         stop();
         return 0;
+    }
+
+    bool network_management_handler::has_pending_mqtt_requests()
+    {
+        return instance_ptr != nullptr && instance_ptr->pending_mqtt_requests.load() != 0;
     }
 
     std::string network_management_handler::name() const

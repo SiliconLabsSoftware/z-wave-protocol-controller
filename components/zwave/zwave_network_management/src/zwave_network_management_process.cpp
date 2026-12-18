@@ -17,6 +17,11 @@
 
 #define LOG_TAG "zwave_network_management_process"
 
+namespace
+{
+    std::atomic_size_t pending_events {0};
+}
+
 namespace zwave_component
 {
     ::threading::safe_queue<zwave_network_management_handler::nm_event_data> zwave_network_management_handler::event_queue;
@@ -42,6 +47,7 @@ namespace zwave_component
             } else {
                 sl_log_warning(LOG_TAG, "Dropping event %d (>= NM_EV_MAX)", event);
             }
+            --pending_events;
         }
 
         if (should_stop()) {
@@ -68,6 +74,11 @@ namespace zwave_component
 
 extern "C" {
 
+bool zwave_network_management_has_pending_events(void)
+{
+    return pending_events.load() != 0;
+}
+
 void zwave_network_management_post_event(nm_event_t ev, void *data)
 {
     zwave_component::zwave_network_management_handler::nm_event_data ev_data = {};
@@ -77,6 +88,7 @@ void zwave_network_management_post_event(nm_event_t ev, void *data)
         ev_data.smartstart = *static_cast<const smartstart_event_data_t *>(data);
         ev_data.data       = nullptr;
     }
+    ++pending_events;
     zwave_component::zwave_network_management_handler::event_queue.push(ev_data);
 }
 

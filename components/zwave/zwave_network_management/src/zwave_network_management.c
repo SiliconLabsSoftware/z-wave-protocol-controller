@@ -345,6 +345,11 @@ bool zwave_network_management_is_busy()
     return false;
 }
 
+void zwave_network_management_refresh_network_information(void)
+{
+    network_management_refresh_network_information();
+}
+
 zwave_home_id_t zwave_network_management_get_home_id()
 {
     return nm_cached_home_id_load();

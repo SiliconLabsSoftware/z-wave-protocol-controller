@@ -96,6 +96,15 @@ namespace zwave_command_class
     };
 
     /**
+     * @brief Payload for COMPONENT_CONNECTOR_TX_QUEUE_FLUSH_COMPLETE.
+     *
+     * sessions_remained is true when some sessions could not be dropped.
+     */
+    struct component_connector_tx_queue_flush_complete_payload_t {
+            bool sessions_remained;
+    };
+
+    /**
      * @brief Payload for COMPONENT_CONNECTOR_NODE_ID_ASSIGNED_BY_OTHER_CONTROLLER.
      *
      * Fired when the Z-Wave protocol assigns a NodeID while our NM is idle, i.e. another

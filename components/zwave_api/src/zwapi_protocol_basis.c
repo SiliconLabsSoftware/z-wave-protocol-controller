@@ -593,7 +593,16 @@ sl_status_t zwapi_enable_auto_program_mode(void)
 {
     /* Chip will reboot after receiving this command, so send as raw bytes without
      * waiting for SerialAPI ACKs */
-    return zwapi_send_command_no_ack(FUNC_ID_AUTO_PROGRAMMING, NULL, 0);
+    if (!zwapi_support_command_func(FUNC_ID_AUTO_PROGRAMMING)) {
+        return SL_STATUS_NOT_SUPPORTED;
+    }
+    rf_region_cache.valid     = false;
+    rf_region_cache.rf_region = ZWAVE_RF_REGION_UNDEFINED;
+    sl_status_t status        = zwapi_session_send_frame_no_ack_and_suspend(FUNC_ID_AUTO_PROGRAMMING, NULL, 0);
+    if (status == SL_STATUS_OK) {
+        node_id_basetype_setting = NODEID_8BITS;
+    }
+    return status;
 }
 
 sl_status_t zwapi_get_full_node_list(zwave_nodemask_t node_list)

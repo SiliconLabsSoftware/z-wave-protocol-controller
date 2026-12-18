@@ -67,6 +67,10 @@ namespace zwave_component
 
             void reset_subscriptions(zwave_home_id_t new_home_id);
 
+            // Enable only once all callbacks from the current dispatch have returned.
+            bool try_enable_request_filter();
+            void disable_request_filter();
+
             // Delete copy constructor and assignment operator
             mqtt_handler(const mqtt_handler &)            = delete;
             mqtt_handler &operator=(const mqtt_handler &) = delete;
@@ -130,6 +134,7 @@ namespace zwave_component
             constexpr static std::chrono::milliseconds mqtt_client_poll_interval = std::chrono::milliseconds(100);  // MQTT_CLIENT_POLL_TIMER_MILLISECONDS
             constexpr static int mqtt_keep_alive_interval                        = 60;                              // seconds
             constexpr static int mqtt_qos                                        = 0;
+            constexpr static std::chrono::seconds mqtt_shutdown_drain_timeout    = std::chrono::seconds(2);
 
             struct config {
                     std::string client_id;
@@ -155,6 +160,9 @@ namespace zwave_component
             // Atomic for lock-free reads in run(); avoids calling paho_client->is_connected()
             // which takes Paho's internal mqttasync_mutex.
             std::atomic<bool> connected_ {false};
+
+            std::atomic<bool> request_filter_on {false};
+            std::mutex request_dispatch_mutex;
 
             // Operation queues — thread-safe, used to pass work to the handler thread.
             // Public methods enqueue; run() dequeues and processes.

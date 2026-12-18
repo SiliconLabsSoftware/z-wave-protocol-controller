@@ -16,5 +16,6 @@ target_link_libraries(system
   log
   main
   PRIVATE
+  mqtt
   zpc_attribute_store
 )

@@ -73,7 +73,7 @@ struct async_event_data {
         uint32_t event;
         std::any payload;
         std::shared_ptr<std::promise<sl_status_t>> status_promise;
-        std::shared_ptr<std::promise<std::any>> result_promise;  // Optional, only for events with results
+        std::function<void(sl_status_t, const std::any &)> complete;  // Optional, only for events with results
 };
 
 class component_connector : public Initializable, public threading::threading
@@ -138,7 +138,6 @@ class component_connector : public Initializable, public threading::threading
             event_data.event          = event;
             event_data.payload        = payload;
             event_data.status_promise = nullptr;  // No promise = fire-and-forget
-            event_data.result_promise = nullptr;
 
             event_queue.push(std::move(event_data));
         }
@@ -156,7 +155,6 @@ class component_connector : public Initializable, public threading::threading
             event_data.event          = event;
             event_data.payload        = payload;
             event_data.status_promise = status_promise;
-            event_data.result_promise = nullptr;
 
             event_queue.push(std::move(event_data));
             return future;
@@ -165,38 +163,23 @@ class component_connector : public Initializable, public threading::threading
         // Async version with result
         template<typename PayloadType, typename ResultType> std::future<std::pair<sl_status_t, ResultType>> fire_event_async(const uint32_t event, const PayloadType &payload)
         {
-            auto status_promise = std::make_shared<std::promise<sl_status_t>>();
-            auto result_promise = std::make_shared<std::promise<std::any>>();
-            auto status_future  = status_promise->get_future();
-            auto result_future  = result_promise->get_future();
-
+            auto promise = std::make_shared<std::promise<std::pair<sl_status_t, ResultType>>>();
+            auto future  = promise->get_future();
             async_event_data event_data;
-            event_data.event          = event;
-            event_data.payload        = payload;
-            event_data.status_promise = status_promise;
-            event_data.result_promise = result_promise;
-
-            event_queue.push(std::move(event_data));
-
-            // Return combined future that waits for both status and result
-            // Use shared_future which is copyable, or move futures into the lambda
-            auto status_shared = status_future.share();
-            auto result_shared = result_future.share();
-            return std::async(std::launch::deferred, [status_shared, result_shared]() mutable {
-                sl_status_t status = status_shared.get();
-                if (status == SL_STATUS_OK && result_shared.valid()) {
-                    try {
-                        std::any result_any = result_shared.get();
-                        if (result_any.has_value()) {
-                            ResultType result = std::any_cast<ResultType>(result_any);
-                            return std::make_pair(status, result);
-                        }
-                    } catch (const std::bad_any_cast &) {
-                        return std::make_pair(SL_STATUS_FAIL, ResultType {});
+            event_data.event    = event;
+            event_data.payload  = payload;
+            event_data.complete = [promise](sl_status_t status, const std::any &result) {
+                if (status == SL_STATUS_OK && result.has_value()) {
+                    if (const auto *typed = std::any_cast<ResultType>(&result)) {
+                        promise->set_value({status, *typed});
+                        return;
                     }
+                    status = SL_STATUS_FAIL;
                 }
-                return std::make_pair(status, ResultType {});
-            });
+                promise->set_value({status, ResultType {}});
+            };
+            event_queue.push(std::move(event_data));
+            return future;
         }
 };
 

@@ -124,6 +124,16 @@ int zwapi_reconnect(void)
     return zwapi_session_restart();
 }
 
+sl_status_t zwapi_suspend(void)
+{
+    return zwapi_session_suspend();
+}
+
+void zwapi_resume(void)
+{
+    zwapi_session_resume();
+}
+
 sl_status_t zwapi_log_to_file_enable(const char *filename)
 {
     return zwapi_connection_log_to_file_enable(filename);

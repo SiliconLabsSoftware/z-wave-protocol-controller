@@ -54,6 +54,8 @@ class system_events : public Initializable
         // Reset-chain step: set the flag so on_new_network_entered knows the
         // controller is finishing a factory reset (versus a learn-mode join).
         static sl_status_t on_factory_reset_step();
+        // Called from the TX process thread when a requested TX queue flush ends.
+        static void on_tx_queue_flushed(bool sessions_remained);
 
         // Set by on_factory_reset_step, consumed by on_new_network_entered.
         static std::atomic<bool> factory_reset_pending;

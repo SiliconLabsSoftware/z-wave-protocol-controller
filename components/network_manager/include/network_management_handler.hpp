@@ -32,6 +32,7 @@
 #include "safe_queue.hpp"
 #include "sl_status.h"
 #include "zwave_controller_types.h"
+#include "zwave_controller_callbacks.h"
 #include "init_builder.hpp"
 #include "network_management_mqtt_api.hpp"
 #include <string>
@@ -110,6 +111,7 @@ namespace zwave_component
             sl_status_t initialize() override;
             int shutdown() override;
             std::string name() const override;
+            static bool has_pending_mqtt_requests();
 
         private:
             // Static instance pointer to access instance from static wrapper
@@ -149,6 +151,7 @@ namespace zwave_component
             static nlohmann::json get_case_insensitive_json(const nlohmann::json &jsn, const std::string &key);
             static nlohmann::json get_supported_states(ucl_network_management_state_t state);
             ::threading::safe_queue<network_management_event_data> event_queue;
+            std::atomic_size_t pending_mqtt_requests {0};
             zwave_command_class::NetworkManagementMqttApi network_management_mqtt_api_instance;
             void run() override;
     };

@@ -106,6 +106,11 @@ typedef struct {
         const char *inclusion_protocol_preference;
         ///< OTA cache path, writable location where we can cache OTA images
         const char *ota_cache_path;
+        const char *otw_cache_path;
+        int otw_max_image_size;
+        bool otw_auto_update;
+        const char *otw_image_path;
+        int otw_auto_update_delay;
 
         ///< Master switch for the Network Keys Dump MQTT request. Defaults
         ///< to false.
@@ -116,11 +121,6 @@ typedef struct {
         ///< Destination directory for the encrypted dump file. The file
         ///< basename is always <home_id>.bin and is written with mode 0600.
         const char *network_keys_dump_output_dir;
-
-        ///< Should we return the NCP version and exit?
-        bool ncp_version;
-        /// If not zero length we should flash the NCP firmware and exit
-        const char *ncp_update_filename;
 
         /// The following three configuration types describes the Node type structure
         /// that will be used in the ZPC Node Information Frames.
