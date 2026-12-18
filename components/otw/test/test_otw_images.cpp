@@ -308,6 +308,7 @@ TEST_F(Images, StartAdmissionReasons)
     OTWMqttApi api(store, worker);
     const std::map<admission_status, std::string> cases {{admission_status::image_not_found, "image_not_found"},
                                                          {admission_status::invalid_image, "invalid_image"},
+                                                         {admission_status::already_running, "already_running"},
                                                          {admission_status::not_supported, "not_supported"},
                                                          {admission_status::ota_in_progress, "ota_in_progress"},
                                                          {admission_status::network_busy, "network_busy"}};

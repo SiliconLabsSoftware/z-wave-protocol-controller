@@ -11,6 +11,7 @@ This page is the central index for all ZPC MQTT APIs. Use it to find topics, pay
 - [Network Status](#network-status)
 - [Jamming Detection](#jamming-detection)
 - [OTA (Firmware Update)](#ota-firmware-update)
+- [OTW (NCP Firmware Update)](#otw-ncp-firmware-update)
 - [Command Classes](#command-classes)
 - [Sequences](#sequences)
 
@@ -136,6 +137,23 @@ Firmware update over the air: image management, start/abort, progress, and activ
 Per-node Firmware Update MD command/report topics are published alongside OTA and follow the command class topic pattern, e.g. `zpc/<home_id>/<node_id>/ep0/FirmwareUpdateMd/Report/FirmwareUpdateMdStatusReport`.
 
 **Full reference:** [OTA Firmware Manager](../../ota/docs/ota.md) — state machine, end-to-end example, and payload conventions.
+
+## OTW (NCP Firmware Update)
+
+Update the controller NCP over its serial connection. Commands and reports are relative to `zpc/<home_id>/OTW/`.
+
+| Topic | Direction | Description |
+|---|---|---|
+| `Info` / `Info/Report` | Command / Report | Cached NCP versions and last completed outcome. |
+| `UploadImage` / `UploadImage/Report` | Command / Report | Upload a whole GBL as `image_name` and `data` byte array. |
+| `ListImages` / `ListImages/Report` | Command / Report | List cached filenames. |
+| `RemoveImage` / `RemoveImage/Report` | Command / Report | Remove a cached image by `image_name`. |
+| `Start` / `Start/Report` | Command / Report | Request update by cached `image_name`. The response reports admission. |
+| `Progress/Report` | Report | Live state/byte counts, then a final success or failure result. |
+
+During an admitted update, all incoming MQTT requests are dropped without reply. Reports continue. There is no OTW abort command.
+
+**Full reference:** [OTW NCP Firmware Update](../../otw/doc/otw.md)
 
 ## Command Classes
 

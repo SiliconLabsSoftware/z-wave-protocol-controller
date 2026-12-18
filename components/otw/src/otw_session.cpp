@@ -23,9 +23,9 @@ namespace otw
 {
     static result map_result(const gecko_btl::result &outcome)
     {
-        using s = gecko_btl::result_status;
-        reason status;
-        std::string detail;
+        using s            = gecko_btl::result_status;
+        reason status      = reason::serial_error;
+        const char *detail = "The bootloader returned an unexpected status.";
         switch (outcome.status) {
             case s::success:
                 return {};

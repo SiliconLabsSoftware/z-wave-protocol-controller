@@ -27,7 +27,7 @@ namespace otw
             zwapi_protocol_version_information_t protocol {};
     };
 
-    enum class admission_status { accepted, image_not_found, invalid_image, not_supported, ota_in_progress, network_busy, serial_error };
+    enum class admission_status { accepted, already_running, image_not_found, invalid_image, not_supported, ota_in_progress, network_busy, serial_error };
     class update_requests
     {
         public:
@@ -36,8 +36,9 @@ namespace otw
             virtual std::optional<ncp_info> info() = 0;
             // Enqueue admission/prechecks on the worker and return immediately.
             // Resolve the validated filename within the configured store. Invoke
-            // reply exactly once before progress or completion, or drop concurrent
-            // requests without replying as required by the incoming MQTT filter.
+            // reply exactly once before progress or completion. Reply already_running
+            // if another request holds the reservation. Stopped requests are dropped.
+            // The incoming MQTT filter drops commands before this boundary.
             // Admission replies do not capture the API; report callbacks must
             // not outlive the API.
             virtual void request_start(std::string image_name, std::function<void(admission_status)> reply) = 0;

@@ -132,6 +132,9 @@ class Coordinator : public Test
         std::atomic_bool active_ota {false};
         std::atomic_bool network_busy {false};
         std::atomic_bool tx_report_dispatched {false};
+        std::atomic_bool throw_after_fence {false};
+        bool filter_off_throws    = false;
+        bool fail_after_fence     = false;
         bool busy_at_fence        = false;
         bool ota_at_fence         = false;
         bool retry_filter         = false;
@@ -169,6 +172,9 @@ class Coordinator : public Test
                 if (current->ota_at_fence) {
                     current->active_ota = true;
                 }
+                if (current->fail_after_fence) {
+                    current->throw_after_fence = true;
+                }
                 current->recorded.add("filter:on");
                 enabled = true;
                 return SL_STATUS_OK;
@@ -192,7 +198,12 @@ class Coordinator : public Test
                 }
             });
             bus.connect_typed<event>(event::COMPONENT_CONNECTOR_TX_QUEUE_REOPEN_REQUESTED, [] { current->recorded.add("tx:open"); });
-            bus.connect_typed<event>(event::COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_OFF, [] { current->recorded.add("filter:off"); });
+            bus.connect_typed<event>(event::COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_OFF, [] {
+                current->recorded.add("filter:off");
+                if (current->filter_off_throws) {
+                    throw std::runtime_error("MQTT reopen failed");
+                }
+            });
         }
 
         void SetUp() override
@@ -206,7 +217,17 @@ class Coordinator : public Test
             filesystem_image_store store(directory, image.size());
             ASSERT_EQ(store.store(image_name, image), image_status::success);
 
-            worker = std::make_unique<coordinator>(link, [this] { return coordinator_settings {directory, image.size()}; }, [this] { return network_busy.load(); }, [this] { recorded.add("connection:lost"); }, [this](gecko_btl::transport &) { return std::move(boot); });
+            worker = std::make_unique<coordinator>(
+              link,
+              [this] { return coordinator_settings {directory, image.size()}; },
+              [this] {
+                  if (throw_after_fence.exchange(false)) {
+                      throw std::runtime_error("Activity check failed after MQTT fence");
+                  }
+                  return network_busy.load();
+              },
+              [this] { recorded.add("connection:lost"); },
+              [this](gecko_btl::transport &) { return std::move(boot); });
             expect_info(supported_series);
             ASSERT_EQ(worker->initialize(), SL_STATUS_OK);
             connector.start();
@@ -389,6 +410,27 @@ TEST_F(Coordinator, ShutdownWhileAwaitingOtaQuery)
     EXPECT_THAT(recorded.snapshot(), ElementsAre("ota:query"));
 }
 
+// A second MQTT Start receives a busy report while the first still owns prechecks.
+TEST_F(Coordinator, PendingPrechecksReplyBusyWithoutReplacingFirstRequest)
+{
+    // Hold the first request before the MQTT fence; its own outcome remains an OTA refusal.
+    active_ota = true;
+    std::promise<void> release;
+    ota_query_release = release.get_future().share();
+    start();
+    const bool query_started = recorded.await("ota:query");
+    if (query_started) {
+        // The second validated MQTT command must reply immediately without queuing work.
+        start();
+        EXPECT_THAT(recorded.snapshot(), ElementsAre("ota:query", "start:already_running"));
+    }
+    // Always release the connector before asserting, so a failed test can tear down.
+    release.set_value();
+    ASSERT_TRUE(query_started);
+    ASSERT_TRUE(recorded.await("start:ota_in_progress"));
+    EXPECT_THAT(recorded.snapshot(), ElementsAre("ota:query", "start:already_running", "start:ota_in_progress"));
+}
+
 // A valid image name absent from the separate OTW store returns image_not_found.
 TEST_F(Coordinator, MissingImageRefused)
 {
@@ -495,12 +537,14 @@ TEST_F(Coordinator, WaitsForTxThenReconnectsAndReopensInOrder)
     start();
     ASSERT_TRUE(recorded.await("tx:request"));
     EXPECT_THAT(recorded.snapshot(), ElementsAre("filter:on", "start:accepted", "suspending_zwave_api", "tx:request"));
-    // An MQTT callback already dispatched during admission also gets no second reply.
+    // A callback reaching the coordinator directly receives a busy reply.
     start();
     flush_completed(true);
 
     ASSERT_TRUE(recorded.await("filter:off"));
-    EXPECT_THAT(recorded.snapshot(), ElementsAre("filter:on", "start:accepted", "suspending_zwave_api", "tx:request", "entering_bootloader", "serial:enter", "uploading", "starting_application", "resuming_zwave_api", "serial:reconnect", "network:refresh", "tx:open", "done:success", "filter:off"));
+    EXPECT_THAT(
+      recorded.snapshot(),
+      ElementsAre("filter:on", "start:accepted", "suspending_zwave_api", "tx:request", "start:already_running", "entering_bootloader", "serial:enter", "uploading", "starting_application", "resuming_zwave_api", "serial:reconnect", "network:refresh", "tx:open", "done:success", "filter:off"));
 }
 
 // A rejected flush request produces a terminal report and reopens MQTT without touching serial.
@@ -909,6 +953,110 @@ TEST_F(Coordinator, SignalDuringPreparationPreventsAdmission)
       ExitedWithCode(0),
       "");
 }
+// A failed activity check after fencing MQTT reopens dispatch and accepts another request.
+TEST_F(Coordinator, ExceptionAfterFenceReopensDispatchAndWorkerContinues)
+{
+    // Inject on the second activity check, after the filter has taken effect.
+    fail_after_fence = true;
+    prepare_image();
+    start();
+    ASSERT_TRUE(recorded.await("filter:off"));
+    EXPECT_FALSE(update_running());
+    EXPECT_FALSE(threading::threading::is_kill_switch_activated());
+
+    // A refusal needs no bootloader and proves pending ownership and the worker were released.
+    active_ota = true;
+    start();
+    ASSERT_TRUE(recorded.await("start:ota_in_progress"));
+    EXPECT_THAT(recorded.snapshot(), Not(Contains("tx:request")));
+}
+
+// A throwing refusal reply cannot release the reservation owned by its queued successor.
+TEST_F(Coordinator, ThrowingReplyPreservesSuccessorReservation)
+{
+    active_ota = true;
+    std::promise<void> release_query;
+    const auto query_gate = release_query.get_future().share();
+    worker->request_start(image_name, [this, query_gate](admission_status status) {
+        EXPECT_EQ(status, admission_status::ota_in_progress);
+        // The prior reservation is released before invoking this reply. Queue
+        // its successor, then throw while that successor owns the reservation.
+        ota_query_release = query_gate;
+        worker->request_start(image_name, [this](admission_status next) {
+            EXPECT_EQ(next, admission_status::ota_in_progress);
+            // This sentinel must run after any incorrectly accepted third request.
+            worker->request_start(image_name, [this](admission_status) { recorded.add("reservation:sentinel"); });
+        });
+        throw std::runtime_error("Refusal reply failed after queuing successor");
+    });
+    const bool successor_blocked = recorded.await("ota:query");
+    EXPECT_TRUE(successor_blocked);
+    if (successor_blocked) {
+        // While the successor is blocked, another Start must remain refused.
+        worker->request_start(image_name, [this](admission_status status) {
+            EXPECT_EQ(status, admission_status::already_running);
+            recorded.add("reservation:busy");
+        });
+        EXPECT_THAT(recorded.snapshot(), Contains("reservation:busy"));
+    }
+    release_query.set_value();
+    ASSERT_TRUE(recorded.await("reservation:sentinel"));
+    EXPECT_THAT(recorded.snapshot(), Contains("reservation:busy"));
+}
+
+// Failed MQTT recovery escalates to process shutdown instead of leaving dispatch fenced.
+TEST_F(Coordinator, ExceptionDuringFilterRecoveryStartsShutdown)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(
+      {
+          // Both the fenced activity check and its recovery fail independently.
+          fail_after_fence  = true;
+          filter_off_throws = true;
+          prepare_image();
+          start();
+          if (!recorded.await("filter:off")) {
+              _exit(1);
+          }
+          // Observe the process-wide outcome before asking the worker to stop.
+          const auto deadline = std::chrono::steady_clock::now() + wait_limit;
+          while (!threading::threading::is_kill_switch_activated() && std::chrono::steady_clock::now() < deadline) {
+              std::this_thread::yield();
+          }
+          EXPECT_TRUE(threading::threading::is_kill_switch_activated());
+          EXPECT_FALSE(update_running());
+          exit_signal_test();
+      },
+      ExitedWithCode(0),
+      "");
+}
+
+// An admitted exception initiates shutdown even when no stop signal preceded it.
+TEST_F(Coordinator, AdmittedExceptionWithoutSignalStartsShutdown)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(
+      {
+          // TX has been fenced when reconnect throws, so traffic must stay closed.
+          prepare_image();
+          EXPECT_CALL(link, enter_bootloader()).WillOnce(Return(SL_STATUS_OK));
+          EXPECT_CALL(*boot, wait_for_menu()).WillOnce(Return(gecko_btl::result {gecko_btl::result_status::no_menu}));
+          EXPECT_CALL(link, reconnect()).WillOnce([]() -> sl_status_t { throw std::runtime_error("reconnect failed unexpectedly"); });
+          start();
+          if (!recorded.await("tx:request")) {
+              _exit(1);
+          }
+          flush_completed(false);
+          await_update_end();
+          EXPECT_TRUE(threading::threading::is_kill_switch_activated());
+          EXPECT_THAT(recorded.snapshot(), Not(Contains("filter:off")));
+          EXPECT_THAT(recorded.snapshot(), Not(Contains("tx:open")));
+          exit_signal_test();
+      },
+      ExitedWithCode(0),
+      "");
+}
+
 // An exception after admission releases signal ownership so deferred shutdown cannot hang.
 TEST_F(Coordinator, AdmittedExceptionReleasesDeferredStop)
 {

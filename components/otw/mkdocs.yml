@@ -1,0 +1,5 @@
+# Included by root mkdocs.yml via mkdocs-monorepo-plugin
+site_name: api/otw
+docs_dir: doc
+nav:
+  - OTW NCP Firmware Update: otw.md

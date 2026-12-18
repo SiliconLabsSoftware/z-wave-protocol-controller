@@ -90,6 +90,8 @@ namespace otw
             switch (status) {
                 case admission_status::accepted:
                     return "accepted";
+                case admission_status::already_running:
+                    return "already_running";
                 case admission_status::image_not_found:
                     return "image_not_found";
                 case admission_status::invalid_image:

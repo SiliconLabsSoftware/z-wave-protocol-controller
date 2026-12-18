@@ -101,7 +101,13 @@ namespace otw
 
     void coordinator::request_start(std::string image_name, std::function<void(admission_status)> reply)
     {
-        if (stopped() || stop_requested() || request_pending_.exchange(true)) {
+        if (stopped() || stop_requested()) {
+            return;
+        }
+        if (request_pending_.exchange(true)) {
+            if (reply) {
+                reply(admission_status::already_running);
+            }
             return;
         }
         requests_.push({std::move(image_name), std::move(reply)});
@@ -149,21 +155,41 @@ namespace otw
 
     void coordinator::handle_request(const start_request &request)
     {
+        bool owns_pending      = true;
+        filter_may_be_enabled_ = false;
         try {
             const auto completion = update(request);
             check_auto_update();
-            finish_request(request, completion);
+            finish_request(request, completion, owns_pending);
         } catch (...) {
+            // finish_request can already have released this reservation before
+            // dispatch reopens. Never clear a subsequent request's reservation.
+            if (owns_pending) {
+                request_pending_ = false;
+            }
+            // Once admitted, TX or the NCP may have changed state. Leave traffic
+            // fenced and use the normal process shutdown path.
             if (admitted_) {
+                threading::threading::kill_switch_activate();
                 admitted_ = false;
                 end_update();
             }
-            throw;
+            try {
+                if (filter_may_be_enabled_ && !stopped()) {
+                    disable_filter();
+                }
+                sl_log_error(log_tag, "Unexpected NCP firmware update exception.");
+            } catch (...) {
+                // Recovery and even diagnostic formatting can throw. Escalate
+                // before doing anything else that could fail again.
+                threading::threading::kill_switch_activate();
+            }
         }
     }
 
-    void coordinator::finish_request(const start_request &request, const request_completion &completion)
+    void coordinator::finish_request(const start_request &request, const request_completion &completion, bool &owns_pending)
     {
+        owns_pending     = false;
         request_pending_ = false;
         if (completion.reopen_mqtt && !stopped()) {
             disable_filter();
@@ -232,6 +258,8 @@ namespace otw
 
     bool coordinator::enable_filter()
     {
+        // Dispatch can be fenced even if waiting for its acknowledgement throws.
+        filter_may_be_enabled_ = true;
         while (!stopped()) {
             const auto enabled = query(event::COMPONENT_CONNECTOR_MQTT_REQUEST_FILTER_ON);
             if (!enabled || *enabled) {
@@ -248,6 +276,7 @@ namespace otw
             sl_log_error(log_tag, "Could not reopen MQTT request dispatch.");
             threading::threading::kill_switch_activate();
         }
+        filter_may_be_enabled_ = false;
     }
 
     std::optional<bool> coordinator::flush_tx()

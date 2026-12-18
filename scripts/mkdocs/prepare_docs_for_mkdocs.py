@@ -47,6 +47,7 @@ SOURCE_LINK_REWRITES = {
     "../../network_monitor/doc/": "../network_monitor/",
     "../../jamming_detection/doc/": "../jamming_detection/",
     "../../ota/docs/": "../ota/",
+    "../../otw/doc/": "../otw/",
     "../../command_classes/doc/generated/": "../command_classes/",
     "../../../docs/sequences/": "../../sequences/",
 }
